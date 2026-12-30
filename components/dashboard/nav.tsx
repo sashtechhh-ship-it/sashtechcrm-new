@@ -2,7 +2,7 @@
 import Link from 'next/link';
 import {usePathname,useRouter} from 'next/navigation';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
-import {LayoutDashboard,Inbox,Briefcase,BookUser,ListTodo,BarChart3,Settings,UserRound,ChevronDown,ChevronLeft,PanelLeftOpen,X,LogOut,KeyRound,type LucideIcon} from 'lucide-react';
+import {LayoutDashboard,Inbox,Briefcase,BookUser,ListTodo,BarChart3,Clock3,Settings,UserRound,ChevronDown,ChevronLeft,PanelLeftOpen,X,LogOut,KeyRound,type LucideIcon} from 'lucide-react';
 import {useAuth} from '@/lib/auth-context';
 import {supabase} from '@/lib/supabase';
 import {useDashboard,AccountAvatar} from './dashboard-context';
@@ -19,6 +19,7 @@ const MAIN:NavItem[]=[
  {href:'/dashboard/customers',label:'Customers',icon:Briefcase,module:'customers'},
  {href:'/dashboard/contacts',label:'Contacts',icon:BookUser,module:'leads'},
  {href:'/dashboard/tasks',label:'Tasks',icon:ListTodo,module:'leads'},
+ {href:'/dashboard/attendance',label:'Attendance',icon:Clock3,module:'attendance'},
  {href:'/dashboard/reports',label:'Reports',icon:BarChart3,module:'overview'},
 ];
 

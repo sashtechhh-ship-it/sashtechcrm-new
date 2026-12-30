@@ -11,6 +11,7 @@ export const MODULES = {
   users: { label: 'Users & access', help: 'Settings: team members and their access.', actions: ['view', 'manage'] },
   social: { label: 'Social Posting', help: 'Open Social Posting (its own Team page decides the rest).', actions: ['access'] },
   activity: { label: 'Activity log', help: 'History of lead and website events.', actions: ['view'] },
+  attendance: { label: 'Attendance', help: 'Clock in/out and review staff attendance.', actions: ['view', 'manage'] },
 } as const;
 
 export type ModuleKey = keyof typeof MODULES;
@@ -67,11 +68,11 @@ export const TEMPLATES: { key: string; role: Exclude<Role, 'user'>; label: strin
   { key: 'admin', role: 'admin', label: 'Admin', description: 'Everything, all websites. Only the Super Admin can create Admins.', permissions: fullPermissions },
   {
     key: 'manager', role: 'manager', label: 'Sales Manager', description: 'All leads on chosen websites; can assign leads to the team.',
-    permissions: () => ({ sites: 'selected', leads: { scope: 'all', unassigned: true, tags: [] }, modules: { overview: ['view'], leads: ['view', 'create', 'edit', 'assign', 'export'], customers: ['view', 'create', 'edit'], meetings: ['view'], activity: ['view'] } }),
+    permissions: () => ({ sites: 'selected', leads: { scope: 'all', unassigned: true, tags: [] }, modules: { overview: ['view'], leads: ['view', 'create', 'edit', 'assign', 'export'], customers: ['view', 'create', 'edit'], meetings: ['view'], activity: ['view'], attendance: ['view', 'manage'] } }),
   },
   {
     key: 'sales', role: 'sales', label: 'Sales Executive', description: 'Only leads assigned to them, on chosen websites.',
-    permissions: () => ({ sites: 'selected', leads: { scope: 'own', unassigned: false, tags: [] }, modules: { overview: ['view'], leads: ['view', 'create', 'edit'], customers: ['view', 'edit'] } }),
+    permissions: () => ({ sites: 'selected', leads: { scope: 'own', unassigned: false, tags: [] }, modules: { overview: ['view'], leads: ['view', 'create', 'edit'], customers: ['view', 'edit'], attendance: ['view'] } }),
   },
   {
     key: 'support', role: 'support', label: 'Support Agent', description: 'Their own and unassigned leads; can see meetings.',
