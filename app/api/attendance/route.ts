@@ -11,13 +11,30 @@ const migrationError=(error:{code?:string;message?:string})=>
 export async function GET(req:NextRequest){
  const a=await requirePermission(req,'attendance','view');if(a.error)return a.error;
  const manage=can(a.profile,'attendance','manage');
+ const fromValue=req.nextUrl.searchParams.get('from'),toValue=req.nextUrl.searchParams.get('to'),all=req.nextUrl.searchParams.get('all')==='1';
+ if((fromValue||toValue)&&(!fromValue||!toValue||all))
+  return NextResponse.json({error:'Choose a valid date range.'},{status:400});
+ let from='',to='';
+ if(fromValue&&toValue){
+  const start=Date.parse(fromValue),end=Date.parse(toValue);
+  if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)
+   return NextResponse.json({error:'Choose a valid date range.'},{status:400});
+  from=new Date(start).toISOString();to=new Date(end).toISOString();
+ }
+ const pageSize=1000,maxRows=from||all?10000:500,entries:Record<string,unknown>[]=[];
  const since=new Date(Date.now()-30*24*60*60*1000).toISOString();
- let query=a.db!.from('crm_attendance').select('id,user_id,user_name,user_email,clock_in_at,clock_out_at')
-  .or(`clock_in_at.gte.${since},clock_out_at.is.null`).order('clock_in_at',{ascending:false}).limit(500);
- if(!manage)query=query.eq('user_id',a.user!.id);
- const {data,error}=await query;
- if(error)return NextResponse.json({error:migrationError(error)?migrationMessage:'Unable to load attendance.'},{status:503});
- return NextResponse.json({entries:data||[],canManage:manage});
+ for(let offset=0;offset<maxRows;offset+=pageSize){
+  const size=Math.min(pageSize,maxRows-offset);
+  let query=a.db!.from('crm_attendance').select('id,user_id,user_name,user_email,clock_in_at,clock_out_at');
+  if(from&&to)query=query.lt('clock_in_at',to).or(`clock_out_at.is.null,clock_out_at.gt.${from}`);
+  else if(!all)query=query.or(`clock_in_at.gte.${since},clock_out_at.is.null`);
+  if(!manage)query=query.eq('user_id',a.user!.id);
+  const {data,error}=await query.order('clock_in_at',{ascending:false}).order('id').range(offset,offset+size-1);
+  if(error)return NextResponse.json({error:migrationError(error)?migrationMessage:'Unable to load attendance.'},{status:503});
+  entries.push(...(data||[]));
+  if(!data||data.length<size)break;
+ }
+ return NextResponse.json({entries,canManage:manage,truncated:entries.length===maxRows});
 }
 
 export async function POST(req:NextRequest){

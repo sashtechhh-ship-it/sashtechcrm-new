@@ -13,7 +13,7 @@ Sash Tech Digital CRM for tracking leads, traffic, customers and team work.
   - Total leads (forms and calls)
   - Estimated monthly revenue
   - Site-specific performance
-- Seller clock-in/out with an attendance history for managers
+- Seller clock-in/out with attendance reports for admins and managers
 - WordPress plugin for automatic tracking
 - Support for popular form plugins:
   - Contact Form 7
@@ -66,7 +66,7 @@ SUPABASE_SERVICE_ROLE_KEY=your-server-only-service-role-key
 
 The script creates an empty schema; it does not transfer users or records from another Supabase project. Configure other integration secrets from `.env.example` as needed.
 
-For an existing CRM, run `supabase/migrations/20261230_attendance_clock.sql` once in the Supabase SQL Editor to enable seller clock-in/out and manager attendance history.
+For an existing CRM, run `supabase/migrations/20261230_attendance_clock.sql` once in the Supabase SQL Editor to enable seller clock-in/out and admin/manager attendance reports.
 
 ### 2. Install Dependencies
 

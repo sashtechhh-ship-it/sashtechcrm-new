@@ -1,15 +1,17 @@
 'use client';
 import {useCallback,useEffect,useMemo,useState} from 'react';
-import {BarChart3,Globe2,Info,KanbanSquare,RefreshCw,RotateCcw,Timer,UsersRound} from 'lucide-react';
+import {BarChart3,Clock3,Globe2,Info,KanbanSquare,RefreshCw,RotateCcw,Timer,UsersRound} from 'lucide-react';
 import {PermissionGate,useDashboard} from '@/components/dashboard/dashboard-context';
 import {dashboardSites,siteName,type DashboardSite} from '@/lib/dashboard-data';
 import {RANGES,loadTeam,rangeBounds,type RangeKey} from '@/lib/leads';
 import {loadTeams} from '@/lib/crm';
+import {api} from '@/lib/api-client';
 import {buildReport,fetchActivity,fetchLeads,fetchTasks,previousRange,sourceOptions,type RLead,type RMembership,type RPerson,type RTask,type RTeam} from '@/lib/report-data';
 import {OverviewTab,WebsiteTab} from '@/components/reports/overview-tab';
 import {PipelineTab} from '@/components/reports/pipeline-tab';
 import {TeamTab} from '@/components/reports/team-tab';
 import {ResponseTab} from '@/components/reports/response-tab';
+import {AttendanceTab,type AttendanceEntry} from '@/components/reports/attendance-tab';
 
 const TABS=[
  {key:'overview',label:'Overview',icon:BarChart3},
@@ -17,24 +19,31 @@ const TABS=[
  {key:'pipeline',label:'Sales Pipeline',icon:KanbanSquare},
  {key:'team',label:'Team Performance',icon:UsersRound},
  {key:'response',label:'Response Analytics',icon:Timer},
+ {key:'attendance',label:'Attendance',icon:Clock3},
 ] as const;
 type TabKey=typeof TABS[number]['key'];
 
 type Raw={leads:RLead[];prevLeads:RLead[]|null;activity:Awaited<ReturnType<typeof fetchActivity>>;tasks:RTask[];loadedAt:Date};
+type AttendanceResponse={entries:AttendanceEntry[];canManage:boolean;truncated:boolean};
 
 export default function ReportsPage(){return <PermissionGate module="overview"><Reports/></PermissionGate>;}
 
 function Reports(){
  const {can,isSuperAdmin}=useDashboard();
  const showPeople=isSuperAdmin||can('leads','assign');
+ const showAttendance=can('attendance','manage');
+ const visibleTabs=useMemo(()=>TABS.filter(t=>t.key!=='attendance'||showAttendance),[showAttendance]);
  const [tab,setTab]=useState<TabKey>('overview');
  const [sites,setSites]=useState<DashboardSite[]>([]),[teams,setTeams]=useState<RTeam[]>([]),[members,setMembers]=useState<RMembership[]>([]),[people,setPeople]=useState<RPerson[]>([]);
  const [range,setRange]=useState<RangeKey>('30'),[customFrom,setCustomFrom]=useState(''),[customTo,setCustomTo]=useState('');
  const [site,setSite]=useState('all'),[team,setTeam]=useState(''),[owner,setOwner]=useState(''),[source,setSource]=useState('');
  const [raw,setRaw]=useState<Raw|null>(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[version,setVersion]=useState(0);
+ const [attendance,setAttendance]=useState<AttendanceEntry[]>([]),[attendanceLoading,setAttendanceLoading]=useState(false),[attendanceError,setAttendanceError]=useState(''),[attendanceTruncated,setAttendanceTruncated]=useState(false);
 
  useEffect(()=>{
-  const h=window.location.hash.slice(1);if(TABS.some(t=>t.key===h))setTab(h as TabKey);
+  const h=window.location.hash.slice(1);if(visibleTabs.some(t=>t.key===h))setTab(h as TabKey);
+ },[visibleTabs]);
+ useEffect(()=>{
   dashboardSites().then(setSites).catch(()=>{});
   loadTeams().then(t=>{setTeams(t.teams);setMembers(t.members);}).catch(()=>{});
   loadTeam().then(setPeople).catch(()=>{});
@@ -60,6 +69,19 @@ function Reports(){
   return()=>{active=false;};
  },[bounds,prevBounds,site,version,customIncomplete]);
 
+ useEffect(()=>{
+  if(tab!=='attendance'||!showAttendance||customIncomplete)return;
+  let active=true;setAttendanceLoading(true);setAttendanceError('');
+  const params=new URLSearchParams();
+  if(bounds.from&&bounds.to){params.set('from',bounds.from);params.set('to',bounds.to);}
+  else params.set('all','1');
+  api<AttendanceResponse>('/api/attendance?'+params.toString())
+   .then(result=>{if(active){setAttendance(result.entries);setAttendanceTruncated(result.truncated);}})
+   .catch(e=>{if(active){setAttendanceError(e instanceof Error?e.message:'Unable to load attendance report.');setAttendance([]);setAttendanceTruncated(false);}})
+   .finally(()=>{if(active)setAttendanceLoading(false);});
+  return()=>{active=false;};
+ },[tab,showAttendance,customIncomplete,bounds.from,bounds.to,version]);
+
  const filters=useMemo(()=>({team,owner,source}),[team,owner,source]);
  const report=useMemo(()=>raw?buildReport({...raw,sites,people,teams,members,from:bounds.from,to:bounds.to,filters}):null,[raw,sites,people,teams,members,bounds,filters]);
  const sources=useMemo(()=>raw?sourceOptions(raw.leads):[],[raw]);
@@ -76,7 +98,7 @@ function Reports(){
   <div className="flex flex-wrap items-end justify-between gap-3">
    <div>
     <h2 className="text-xl font-semibold">Reports &amp; Analytics</h2>
-    <p className="mt-0.5 text-sm text-gray-500 dark:text-zinc-400">Leads received in the chosen period, counting only the leads you can see.</p>
+    <p className="mt-0.5 text-sm text-gray-500 dark:text-zinc-400">Lead and team performance; admins and managers can also review seller attendance.</p>
    </div>
    <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-zinc-400">
     {raw&&<span>Updated {raw.loadedAt.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})}</span>}
@@ -101,24 +123,26 @@ function Reports(){
 
   {/* Tabs */}
   <div role="tablist" aria-label="Report sections" className="flex gap-1 overflow-x-auto border-b border-gray-200 dark:border-zinc-800">
-   {TABS.map(t=>{const on=tab===t.key;return <button key={t.key} role="tab" aria-selected={on} onClick={()=>pickTab(t.key)}
+   {visibleTabs.map(t=>{const on=tab===t.key;return <button key={t.key} role="tab" aria-selected={on} onClick={()=>pickTab(t.key)}
     className={'-mb-px flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-[13px] font-medium transition-colors '+(on?'border-[#7954f7] text-[#7954f7] dark:border-violet-300 dark:text-violet-200':'border-transparent text-gray-500 hover:text-gray-900 dark:text-zinc-400 dark:hover:text-zinc-100')}>
     <t.icon size={15}/>{t.label}</button>;})}
   </div>
 
-  {error&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">{error}</p>}
+  {error&&tab!=='attendance'&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">{error}</p>}
   {customIncomplete&&<p className="rounded-xl border border-dashed border-gray-300 p-4 text-center text-sm text-gray-500 dark:border-zinc-700">Choose both a start and an end date.</p>}
-  {!report&&loading&&!customIncomplete&&<Skeleton/>}
+  {!report&&loading&&!customIncomplete&&tab!=='attendance'&&<Skeleton/>}
 
-  {tabProps&&!customIncomplete&&<div role="tabpanel" className={'transition-opacity '+(loading?'opacity-60':'')}>
+  {tabProps&&!customIncomplete&&tab!=='attendance'&&<div role="tabpanel" className={'transition-opacity '+(loading?'opacity-60':'')}>
    {tab==='overview'&&<OverviewTab {...tabProps}/>}
    {tab==='websites'&&<WebsiteTab {...tabProps}/>}
    {tab==='pipeline'&&<PipelineTab {...tabProps}/>}
    {tab==='team'&&<TeamTab {...tabProps}/>}
    {tab==='response'&&<ResponseTab {...tabProps}/>}
   </div>}
+  {tab==='attendance'&&showAttendance&&!customIncomplete&&<div role="tabpanel"><AttendanceTab entries={attendance} periodLabel={periodLabel} from={bounds.from} to={bounds.to}
+   team={team} owner={owner} members={members} loading={attendanceLoading} error={attendanceError} truncated={attendanceTruncated}/></div>}
 
-  {report&&<p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-gray-500 dark:text-zinc-400"><Info size={13} className="mt-px shrink-0"/>
+  {report&&tab!=='attendance'&&<p className="flex items-start gap-1.5 text-[11px] leading-relaxed text-gray-500 dark:text-zinc-400"><Info size={13} className="mt-px shrink-0"/>
    <span>Leads are grouped by the date they arrived and counted at their current status. Conversion rate = converted ÷ received; win rate = converted ÷ (converted + lost).
    First response = time from arrival to the first status change or note by a team member.
    {compareLabel?' Changes compare with the previous period of the same length.':' No change is shown for All time, as there is no earlier period.'} No change is shown where the earlier period had nothing to compare with.
