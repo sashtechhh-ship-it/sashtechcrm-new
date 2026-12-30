@@ -1,0 +1,340 @@
+// Database schema for the Social Posting module of the CRM.
+// All tables live in their own Postgres schema called "social" (inside the
+// CRM's Supabase database), so they can never clash with the CRM's own tables.
+// The SQL that creates them is supabase/migrations/20261104_social_posting.sql.
+
+generator client {
+  provider = "prisma-client-js"
+  // Loads a record and its related records in ONE database query instead of
+  // one query per relation. Matters because the database is far from the web
+  // server (every extra trip adds about a quarter of a second).
+  previewFeatures = ["relationJoins"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("SOCIAL_DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  EDITOR
+  VIEWER
+}
+
+enum Platform {
+  FACEBOOK
+  INSTAGRAM
+  LINKEDIN
+  X // no longer offered; kept so the database type stays valid
+  PINTEREST
+}
+
+enum AccountStatus {
+  CONNECTED
+  NEEDS_RECONNECT
+}
+
+enum PostStatus {
+  DRAFT
+  PENDING_APPROVAL
+  REJECTED
+  SCHEDULED
+  PUBLISHING
+  PUBLISHED
+  PARTIALLY_PUBLISHED
+  FAILED
+}
+
+enum TargetStatus {
+  WAITING // post not due yet
+  QUEUED // due, waiting for a worker
+  PUBLISHING // a worker has claimed it
+  RETRY_WAIT // temporary error, will retry at nextAttemptAt
+  PUBLISHED
+  FAILED
+}
+
+enum MediaKind {
+  IMAGE
+  VIDEO
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  name               String
+  role               Role      @default(EDITOR)
+  active             Boolean   @default(true)
+  // The CRM (Supabase) user this person signs in with. Linked by email on first visit.
+  crmUserId          String?   @unique
+  lastLoginAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  brands        BrandMember[]
+  posts         Post[]         @relation("PostAuthor")
+  approvals     Post[]         @relation("PostApprover")
+  notifications Notification[]
+  activities    ActivityLog[]
+  media         MediaAsset[]
+}
+
+model Brand {
+  id                String   @id @default(cuid())
+  name              String
+  logoUrl           String?
+  timezone          String   @default("UTC")
+  editorsCanPublish Boolean  @default(false)
+  archived          Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  members    BrandMember[]
+  accounts   SocialAccount[]
+  posts      Post[]
+  media      MediaAsset[]
+  activities ActivityLog[]
+  invites    ConnectInvite[]
+}
+
+model BrandMember {
+  userId  String
+  brandId String
+  user    User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  brand   Brand  @relation(fields: [brandId], references: [id], onDelete: Cascade)
+
+  @@id([userId, brandId])
+  @@index([brandId])
+}
+
+model SocialAccount {
+  id              String        @id @default(cuid())
+  brandId         String
+  platform        Platform
+  // PAGE (Facebook), BUSINESS (Instagram), PROFILE / ORGANIZATION (LinkedIn), PROFILE (X)
+  accountType     String
+  externalId      String
+  name            String
+  avatarUrl       String?
+  status          AccountStatus @default(CONNECTED)
+  simulated       Boolean       @default(false)
+  // Tokens are ALWAYS stored encrypted (AES-256-GCM). Never read these directly
+  // in UI code; use lib/accounts.ts which decrypts only on the server.
+  accessTokenEnc  String
+  refreshTokenEnc String?
+  tokenExpiresAt  DateTime?
+  // Platform-specific non-secret details (e.g. connecting Facebook user id).
+  meta            Json          @default("{}")
+  lastError       String?
+  lastPublishAt   DateTime?
+  connectedById   String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  brand   Brand         @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  slots   PostingSlot[]
+  targets PostTarget[]
+
+  @@unique([brandId, platform, externalId])
+  @@index([brandId])
+}
+
+model PostingSlot {
+  id        String        @id @default(cuid())
+  accountId String
+  // 0 = Sunday ... 6 = Saturday, in the brand's timezone
+  dayOfWeek Int
+  // "HH:mm" 24h, in the brand's timezone
+  time      String
+  account   SocialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([accountId, dayOfWeek, time])
+}
+
+model MediaAsset {
+  id           String    @id @default(cuid())
+  brandId      String
+  originalName String
+  storageKey   String    @unique
+  mimeType     String
+  kind         MediaKind
+  sizeBytes    Int
+  width        Int?
+  height       Int?
+  durationSec  Float?
+  uploadedById String?
+  createdAt    DateTime  @default(now())
+
+  brand      Brand       @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  uploadedBy User?       @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  posts      PostMedia[]
+
+  @@index([brandId, createdAt])
+}
+
+model Post {
+  id               String     @id @default(cuid())
+  brandId          String
+  authorId         String?
+  status           PostStatus @default(DRAFT)
+  text             String     @default("")
+  // Optional per-platform text, e.g. { "X": "short version" }
+  platformText     Json       @default("{}")
+  firstComment     String?
+  // When it should go out (UTC). For drafts/pending posts it is the proposed time.
+  scheduledAt      DateTime?
+  publishedAt      DateTime?
+  rejectionComment String?
+  approvedById     String?
+  approvedAt       DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  brand    Brand        @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  author   User?        @relation("PostAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  approver User?        @relation("PostApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  media    PostMedia[]
+  targets  PostTarget[]
+
+  @@index([brandId, status])
+  @@index([status, scheduledAt])
+}
+
+model PostMedia {
+  postId   String
+  mediaId  String
+  position Int
+  post     Post       @relation(fields: [postId], references: [id], onDelete: Cascade)
+  media    MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@id([postId, mediaId])
+}
+
+// One row per (post, account). Each one publishes independently, so one
+// platform failing never blocks the others.
+model PostTarget {
+  id                String       @id @default(cuid())
+  postId            String
+  accountId         String
+  status            TargetStatus @default(WAITING)
+  attempts          Int          @default(0)
+  nextAttemptAt     DateTime?
+  lockedAt          DateTime?
+  lockedBy          String?
+  platformPostId    String?
+  permalink         String?
+  simulated         Boolean      @default(false)
+  errorMessage      String?
+  firstCommentError String?
+  // Progress saved between retries (e.g. an Instagram container still processing).
+  platformState     Json?
+  publishedAt       DateTime?
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+
+  post    Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  account SocialAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, accountId])
+  @@index([status, nextAttemptAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  message   String
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read, createdAt])
+}
+
+model ActivityLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  brandId    String?
+  action     String
+  targetType String?
+  targetId   String?
+  summary    String
+  createdAt  DateTime @default(now())
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  brand      Brand?   @relation(fields: [brandId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([brandId, createdAt])
+}
+
+// Single row (id = 1) of app-wide settings, editable by Admins.
+model AppSettings {
+  id                      Int     @id @default(1)
+  appName                 String  @default("Social Posting")
+  defaultTimezone         String  @default("UTC")
+  managersCanCreateBrands Boolean @default(false)
+  privacyPolicy           String  @default("")
+  termsOfService          String  @default("")
+  dataDeletion            String  @default("")
+  // Secret the Supabase cron job sends when it wakes the scheduler.
+  cronSecret              String?
+  lastTickAt              DateTime?
+  // Last time the Supabase cron job (not just a page visit) woke the scheduler.
+  lastCronAt              DateTime?
+}
+
+// Short-lived OAuth "state" so callbacks can't be forged (CSRF protection).
+model OAuthState {
+  state        String   @id
+  // Set when a team member connects; empty when a client uses a connect link.
+  userId       String?
+  inviteId     String?
+  brandId      String
+  platform     Platform
+  codeVerifier String?
+  mode         String?
+  createdAt    DateTime @default(now())
+}
+
+// After OAuth, the user chooses which Pages/profiles to connect. The
+// candidates (with their tokens) are kept here encrypted for a few minutes.
+model PendingConnection {
+  id          String   @id @default(cuid())
+  userId      String?
+  inviteId    String?
+  brandId     String
+  platform    Platform
+  payloadEnc  String
+  createdAt   DateTime @default(now())
+}
+
+// "Send connect link": a private link a client opens to connect their own
+// social accounts to their brand, without a CRM login. Only a hash of the
+// link's secret is stored, so a database leak can't be used to connect.
+model ConnectInvite {
+  id          String    @id @default(cuid())
+  brandId     String
+  tokenHash   String    @unique
+  note        String?
+  createdById String?
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  lastUsedAt  DateTime?
+  useCount    Int       @default(0)
+  createdAt   DateTime  @default(now())
+  brand       Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
+
+  @@index([brandId])
+}
+
+// Meta data deletion callback requests (status page shows these).
+model DeletionRequest {
+  id               String   @id @default(cuid())
+  confirmationCode String   @unique
+  platformUserId   String
+  deletedAccounts  Int      @default(0)
+  createdAt        DateTime @default(now())
+}

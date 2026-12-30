@@ -1,0 +1,1470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CRM Admin Dashboard</title>
+
+  <!-- Inter font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind (CDN for development. In the Nest.js project, replace with a built Tailwind CSS file) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            primary: { DEFAULT: '#7954F7', dark: '#5133c4', light: '#f3efff' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    #sidebar { transition: width .25s cubic-bezier(.4, 0, .2, 1), transform .25s cubic-bezier(.4, 0, .2, 1); }
+    /* no animation on first paint (avoids a "jump" when the saved collapsed state loads) */
+    #sidebar.sb-init, #sidebar.sb-init * { transition: none !important; }
+    .icon-expand { display: none; }
+
+    /* Nav items: the icon keeps the same x-position when the sidebar collapses (no shifting) */
+    #sidebar .nav-link { padding-left: 18px; padding-right: 18px; border-radius: .75rem; white-space: nowrap; transition: background-color .15s ease, color .15s ease, box-shadow .15s ease; }
+    #sidebar .sb-label, #sidebar .sb-brand-text { transition: opacity .15s ease; }
+    #sidebar .sb-chevron { transition: transform .2s ease, opacity .15s ease; }
+
+    /* Dropdown: smooth open / close */
+    .submenu { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .25s ease; }
+    .submenu.open { grid-template-rows: 1fr; }
+    .submenu > .sub-list { position: relative; min-height: 0; overflow: hidden; margin-left: 20px; padding-left: 8px; visibility: hidden;
+      transition: margin-left .25s ease, padding-left .25s ease, visibility 0s linear .25s; }
+    .submenu.open > .sub-list { visibility: visible; transition-delay: 0s; }
+    .sub-list::before { content: ''; position: absolute; left: 0; top: 2px; bottom: 2px; width: 1px; background: #e5e7eb; transition: opacity .15s ease; }
+    .sub-list > * + * { margin-top: .25rem; }
+
+    /* Collapsed (icons only) mode: desktop only */
+    @media (min-width: 1024px) {
+      #sidebar.collapsed { width: 5rem; }
+      #sidebar.collapsed .sb-label,
+      #sidebar.collapsed .sb-brand-text,
+      #sidebar.collapsed .sb-chevron { opacity: 0; }
+      #sidebar.collapsed .submenu > .sub-list { margin-left: 0; padding-left: 0; }
+      #sidebar.collapsed .sub-list::before { opacity: 0; }
+      #sidebar.collapsed .sb-toggle-icon { transform: rotate(180deg); }
+    }
+  </style>
+</head>
+
+<body class="bg-white text-black font-sans antialiased">
+
+  <div class="flex min-h-screen">
+
+    <!-- ===================== SIDEBAR ===================== -->
+    <aside id="sidebar" class="sb-init fixed inset-y-0 left-0 z-30 w-64 -translate-x-full border-r border-gray-200 bg-white lg:sticky lg:top-0 lg:bottom-auto lg:h-screen lg:translate-x-0 lg:self-start">
+
+      <!-- Collapse / expand: round button on the sidebar edge (desktop only) -->
+      <button id="sidebarToggle" class="absolute -right-3.5 top-[18px] z-40 hidden h-7 w-7 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-500 shadow-sm transition hover:border-primary hover:text-primary lg:flex" aria-label="Collapse or expand sidebar" title="Collapse / expand sidebar">
+        <svg class="sb-toggle-icon h-4 w-4 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+
+      <div class="flex h-full flex-col overflow-hidden">
+
+      <div class="sb-header flex h-16 shrink-0 items-center border-b border-gray-200 px-[22px]">
+        <div class="sb-brand flex items-center gap-2.5">
+          <!-- LOGO: replace this box with <img src="/logo.png" alt="Logo" class="h-9 w-9 object-contain" /> -->
+          <div class="brand-logo flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary font-bold text-white">C</div>
+          <span class="sb-brand-text text-lg font-bold">CRM Admin</span>
+        </div>
+
+        <!-- Close / open sidebar button (panel icons) -->
+        <button id="sidebarClose" class="ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-gray-200 text-gray-600 transition hover:border-primary/30 hover:bg-primary-light hover:text-primary lg:hidden" aria-label="Close menu" title="Close menu">
+          <!-- panel-left-close -->
+          <svg class="icon-close h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="M16 15l-3-3 3-3"/></svg>
+          <!-- panel-left-open -->
+          <svg class="icon-expand h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="M14 9l3 3-3 3"/></svg>
+        </button>
+      </div>
+
+      <nav class="flex-1 space-y-1 overflow-y-auto overflow-x-hidden px-3 py-4 text-sm font-medium">
+        <!-- Parent: Admin Dashboard (click = open dashboard + toggle dropdown) -->
+        <button id="adminMenuBtn" data-nav="dashboard" title="Admin Dashboard" aria-expanded="false" aria-controls="adminSubmenu" class="nav-link flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left">
+          <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10"/></svg>
+          <span class="sb-label flex-1">Admin Dashboard</span>
+          <svg class="sb-chevron h-4 w-4 shrink-0 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+
+        <!-- Dropdown items -->
+        <div id="adminSubmenu" class="submenu">
+          <div class="sub-list">
+          <button data-nav="profile" title="Profile" class="nav-link flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left">
+            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span class="sb-label">Profile</span>
+          </button>
+          <button data-nav="users" title="Users" class="nav-link flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left">
+            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M17 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M10 10a4 4 0 100-8 4 4 0 000 8zM21 20v-2a4 4 0 00-3-3.9M16 2.1a4 4 0 010 7.8"/></svg>
+            <span class="sb-label">Users</span>
+          </button>
+          <button data-nav="roles" title="Roles &amp; Permissions" class="nav-link flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left">
+            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span class="sb-label">Roles &amp; Permissions</span>
+          </button>
+          <button data-nav="capabilities" title="Capabilities" class="nav-link flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left">
+            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+            <span class="sb-label">Capabilities</span>
+          </button>
+          <button data-nav="activity" title="Activity Log" class="nav-link flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left">
+            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 8v4l3 2M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span class="sb-label">Activity Log</span>
+          </button>
+          <button data-nav="settings" title="Settings" class="nav-link flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left">
+            <svg class="h-5 w-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
+            <span class="sb-label">Settings</span>
+          </button>
+          </div>
+        </div>
+      </nav>
+
+      <!-- Sidebar footer: logged-in user -->
+      <div class="shrink-0 border-t border-gray-200 p-3">
+        <button data-nav="profile" title="My profile" class="flex w-full items-center gap-3 whitespace-nowrap rounded-xl px-2.5 py-2 text-left transition hover:bg-primary-light">
+          <div id="sbAvatar" class="shrink-0"></div>
+          <div class="sb-label min-w-0 flex-1">
+            <p id="sbName" class="truncate text-sm font-semibold leading-tight"></p>
+            <p id="sbRole" class="truncate text-xs leading-tight text-gray-500"></p>
+          </div>
+        </button>
+      </div>
+
+      </div>
+    </aside>
+    <script>
+      /* apply the saved collapsed state before the first paint (no flicker) */
+      try { if (window.innerWidth >= 1024 && localStorage.getItem('sidebarCollapsed') === '1') document.getElementById('sidebar').classList.add('collapsed'); } catch (e) {}
+    </script>
+    <div id="sidebarOverlay" class="fixed inset-0 z-20 hidden bg-black/40 lg:hidden"></div>
+
+    <!-- ===================== MAIN ===================== -->
+    <div class="flex min-w-0 flex-1 flex-col">
+
+      <!-- Top bar -->
+      <header class="sticky top-0 z-10 flex h-16 items-center justify-between border-b border-gray-200 bg-white/90 px-4 backdrop-blur sm:px-8">
+        <div class="flex items-center gap-3">
+          <!-- Menu button (mobile) + logo next to it -->
+          <button id="menuBtn" class="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 text-gray-600 transition hover:border-primary/30 hover:bg-primary-light hover:text-primary lg:hidden" aria-label="Open menu">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/><path d="M14 9l3 3-3 3"/></svg>
+          </button>
+          <!-- LOGO: replace with <img src="/logo.png" alt="Logo" class="h-9 w-9 object-contain" /> -->
+          <div class="brand-logo flex h-9 w-9 items-center justify-center rounded-lg bg-primary font-bold text-white lg:hidden">C</div>
+          <h1 id="pageTitle" class="text-lg font-semibold">Admin Dashboard</h1>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          <button data-nav="profile" class="flex items-center gap-3 rounded-xl px-2 py-1.5 text-left transition hover:bg-gray-50" title="My profile">
+            <div class="hidden text-right sm:block">
+              <p id="meName" class="text-sm font-semibold leading-tight">Admin</p>
+              <p id="meRole" class="text-xs leading-tight text-gray-500"></p>
+            </div>
+            <div id="meAvatar"></div>
+          </button>
+          <button id="logoutBtn" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50">Logout</button>
+        </div>
+      </header>
+
+      <main class="flex-1 bg-gray-50 p-4 sm:p-8">
+
+        <!-- ========== VIEW: DASHBOARD ========== -->
+        <section data-view="dashboard" class="space-y-6">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4" id="statCards"></div>
+
+          <div class="grid grid-cols-1 gap-6 xl:grid-cols-3">
+            <div class="rounded-xl border border-gray-200 bg-white p-5 xl:col-span-2">
+              <div class="mb-4 flex items-center justify-between">
+                <h2 class="font-semibold">Recently Added Users</h2>
+                <button data-nav="users" class="text-sm font-medium text-primary hover:underline">View all</button>
+              </div>
+              <div id="recentUsers" class="divide-y divide-gray-100"></div>
+            </div>
+
+            <div class="rounded-xl border border-gray-200 bg-white p-5">
+              <h2 class="mb-4 font-semibold">Users by Role</h2>
+              <div id="roleBreakdown" class="space-y-4"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== VIEW: PROFILE ========== -->
+        <section data-view="profile" class="hidden space-y-6">
+          <div>
+            <h2 class="text-xl font-semibold">My Profile</h2>
+            <p class="text-sm text-gray-500">Your account details.</p>
+          </div>
+
+          <div class="overflow-hidden rounded-xl border border-gray-200 bg-white">
+            <div class="h-24 bg-primary"></div>
+            <div class="px-6 pb-6">
+              <!-- Only the avatar overlaps the banner; name + button sit below it -->
+              <div id="profileAvatar" class="-mt-10 w-fit rounded-full ring-4 ring-white"></div>
+              <div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h3 id="profileName" class="text-xl font-semibold leading-tight"></h3>
+                  <p id="profileDesignation" class="text-sm text-gray-500"></p>
+                </div>
+                <button data-nav="settings" class="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark">
+                  <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+                  Edit profile
+                </button>
+              </div>
+              <dl id="profileDetails" class="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2"></dl>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== VIEW: USERS ========== -->
+        <section data-view="users" class="hidden space-y-6">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 class="text-xl font-semibold">Users</h2>
+              <p class="text-sm text-gray-500">Manage who can access your CRM and what they can do.</p>
+            </div>
+            <button id="openAddUser" class="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark">
+              <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              Add New User
+            </button>
+          </div>
+
+          <!-- Filters -->
+          <div class="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4 md:flex-row">
+            <input id="searchInput" type="text" placeholder="Search by name, email or designation..." class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary md:flex-1" />
+            <select id="roleFilter" class="rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary">
+              <option value="">All roles</option>
+            </select>
+            <select id="statusFilter" class="rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary">
+              <option value="">All statuses</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+              <option value="pending">Pending invite</option>
+            </select>
+          </div>
+
+          <!-- Table -->
+          <div class="overflow-hidden rounded-xl border border-gray-200 bg-white">
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[820px] text-left text-sm">
+                <thead class="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+                  <tr>
+                    <th class="px-5 py-3 font-semibold">User</th>
+                    <th class="px-5 py-3 font-semibold">Designation</th>
+                    <th class="px-5 py-3 font-semibold">Role</th>
+                    <th class="px-5 py-3 font-semibold">Status</th>
+                    <th class="px-5 py-3 font-semibold">Last active</th>
+                    <th class="px-5 py-3 text-right font-semibold">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTableBody" class="divide-y divide-gray-100"></tbody>
+              </table>
+            </div>
+            <div id="emptyState" class="hidden px-5 py-12 text-center text-sm text-gray-500">No users found.</div>
+
+            <div class="flex items-center justify-between border-t border-gray-200 px-5 py-3 text-sm">
+              <p id="paginationInfo" class="text-gray-500"></p>
+              <div class="flex gap-2">
+                <button id="prevPage" class="rounded-lg border border-gray-300 px-3 py-1.5 font-medium hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
+                <button id="nextPage" class="rounded-lg border border-gray-300 px-3 py-1.5 font-medium hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40">Next</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== VIEW: ROLES (overview) ========== -->
+        <section data-view="roles" class="hidden space-y-6">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 class="text-xl font-semibold">Roles &amp; Permissions</h2>
+              <p class="text-sm text-gray-500">See what access each role has.</p>
+            </div>
+            <button data-nav="capabilities" class="inline-flex items-center justify-center gap-2 rounded-lg border border-primary px-4 py-2.5 text-sm font-semibold text-primary hover:bg-primary-light">
+              Manage in Capabilities
+            </button>
+          </div>
+          <div id="roleCards" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
+
+          <div class="overflow-hidden rounded-xl border border-gray-200 bg-white">
+            <div class="border-b border-gray-200 px-5 py-4"><h3 class="font-semibold">Permission Matrix</h3></div>
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[720px] text-left text-sm" id="permMatrix"></table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========== VIEW: CAPABILITIES (manage roles) ========== -->
+        <section data-view="capabilities" class="hidden space-y-6">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 class="text-xl font-semibold">Capabilities</h2>
+              <p class="text-sm text-gray-500">Manage roles here: decide what each role is allowed to do.</p>
+            </div>
+            <button id="openNewRole" class="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark">
+              <svg class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+              New role
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+            <div class="h-fit rounded-xl border border-gray-200 bg-white p-2 lg:col-span-1">
+              <div id="capRoleList" class="space-y-1"></div>
+            </div>
+            <div id="capEditor" class="rounded-xl border border-gray-200 bg-white lg:col-span-2"></div>
+          </div>
+        </section>
+
+        <!-- ========== VIEW: ACTIVITY ========== -->
+        <section data-view="activity" class="hidden space-y-6">
+          <div>
+            <h2 class="text-xl font-semibold">Activity Log</h2>
+            <p class="text-sm text-gray-500">A record of admin actions: who did what, and when.</p>
+          </div>
+          <div id="activityList" class="divide-y divide-gray-100 rounded-xl border border-gray-200 bg-white"></div>
+        </section>
+
+        <!-- ========== VIEW: SETTINGS ========== -->
+        <section data-view="settings" class="hidden space-y-6">
+          <div>
+            <h2 class="text-xl font-semibold">Settings</h2>
+            <p class="text-sm text-gray-500">Edit your profile, change your password and manage security settings.</p>
+          </div>
+
+          <div class="max-w-3xl space-y-6">
+
+            <!-- Edit profile -->
+            <form id="profileForm" class="space-y-5 rounded-xl border border-gray-200 bg-white p-6" novalidate>
+              <div>
+                <h3 class="font-semibold">Edit Profile</h3>
+                <p class="text-xs text-gray-500">These details appear on your profile page.</p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-4">
+                <div id="settingsAvatar"></div>
+                <div class="flex flex-wrap gap-2">
+                  <label class="cursor-pointer rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50">
+                    Change photo
+                    <input id="avatarInput" type="file" name="avatar" accept="image/*" class="hidden" />
+                  </label>
+                  <button type="button" id="removeAvatar" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50">Remove</button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label class="block">
+                  <span class="mb-1.5 block text-sm font-medium">Full name <span class="text-primary">*</span></span>
+                  <input type="text" name="name" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                  <span class="field-error mt-1 hidden text-xs text-red-600"></span>
+                </label>
+                <label class="block">
+                  <span class="mb-1.5 block text-sm font-medium">Email <span class="text-primary">*</span></span>
+                  <input type="email" name="email" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                  <span class="field-error mt-1 hidden text-xs text-red-600"></span>
+                </label>
+                <label class="block">
+                  <span class="mb-1.5 block text-sm font-medium">Phone</span>
+                  <input type="tel" name="phone" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                </label>
+                <label class="block">
+                  <span class="mb-1.5 block text-sm font-medium">Designation <span class="text-primary">*</span></span>
+                  <input type="text" name="designation" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                  <span class="field-error mt-1 hidden text-xs text-red-600"></span>
+                </label>
+                <label class="block sm:col-span-2">
+                  <span class="mb-1.5 block text-sm font-medium">Department</span>
+                  <select name="department" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary">
+                    <option value="">Select department</option>
+                    <option>Sales</option>
+                    <option>Marketing</option>
+                    <option>Support</option>
+                    <option>Operations</option>
+                    <option>Management</option>
+                    <option>IT</option>
+                  </select>
+                </label>
+              </div>
+
+              <button type="submit" class="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark">Save profile</button>
+            </form>
+
+            <!-- Change password -->
+            <form id="passwordForm" class="space-y-5 rounded-xl border border-gray-200 bg-white p-6" novalidate>
+              <div>
+                <h3 class="font-semibold">Change Password</h3>
+                <p class="text-xs text-gray-500">Use a password with at least 8 characters.</p>
+              </div>
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <label class="block">
+                  <span class="mb-1.5 block text-sm font-medium">Current password</span>
+                  <input type="password" name="currentPassword" autocomplete="current-password" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                  <span class="field-error mt-1 hidden text-xs text-red-600"></span>
+                </label>
+                <label class="block">
+                  <span class="mb-1.5 block text-sm font-medium">New password</span>
+                  <input type="password" name="newPassword" autocomplete="new-password" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                  <span class="field-error mt-1 hidden text-xs text-red-600"></span>
+                </label>
+                <label class="block">
+                  <span class="mb-1.5 block text-sm font-medium">Confirm new password</span>
+                  <input type="password" name="confirmPassword" autocomplete="new-password" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+                  <span class="field-error mt-1 hidden text-xs text-red-600"></span>
+                </label>
+              </div>
+              <button type="submit" class="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark">Update password</button>
+            </form>
+
+            <!-- Security -->
+            <form id="settingsForm" class="space-y-5 rounded-xl border border-gray-200 bg-white p-6">
+              <div>
+                <h3 class="font-semibold">Security</h3>
+                <p class="text-xs text-gray-500">Security settings for the whole CRM.</p>
+              </div>
+              <label class="flex items-start justify-between gap-4">
+                <span>
+                  <span class="block text-sm font-medium">Require two-factor authentication</span>
+                  <span class="block text-xs text-gray-500">Every user must use 2FA when logging in.</span>
+                </span>
+                <input type="checkbox" name="require2fa" class="mt-1 h-4 w-4 accent-primary" />
+              </label>
+              <label class="flex items-start justify-between gap-4">
+                <span>
+                  <span class="block text-sm font-medium">Auto-deactivate inactive users</span>
+                  <span class="block text-xs text-gray-500">Users who have not logged in for 90 days are deactivated automatically.</span>
+                </span>
+                <input type="checkbox" name="autoDeactivate" class="mt-1 h-4 w-4 accent-primary" />
+              </label>
+              <label class="block">
+                <span class="mb-1.5 block text-sm font-medium">Session timeout (minutes)</span>
+                <input type="number" name="sessionTimeout" value="60" min="5" class="w-40 rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+              </label>
+              <button type="submit" class="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark">Save settings</button>
+            </form>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: ADD USER ===================== -->
+  <div id="addUserModal" class="modal fixed inset-0 z-40 hidden items-center justify-center bg-black/50 p-4">
+    <div class="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-xl">
+      <div class="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+        <h3 class="text-lg font-semibold">Add New User</h3>
+        <button data-close class="rounded-lg p-1.5 hover:bg-gray-100" aria-label="Close">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+
+      <!-- Field names match a typical Nest.js CreateUserDto -->
+      <form id="addUserForm" class="space-y-4 px-6 py-5" novalidate>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label class="block">
+            <span class="mb-1.5 block text-sm font-medium">Full name <span class="text-primary">*</span></span>
+            <input type="text" name="name" placeholder="e.g. Ali Raza" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+            <span class="field-error mt-1 hidden text-xs text-red-600"></span>
+          </label>
+          <label class="block">
+            <span class="mb-1.5 block text-sm font-medium">Email <span class="text-primary">*</span></span>
+            <input type="email" name="email" placeholder="ali@company.com" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+            <span class="field-error mt-1 hidden text-xs text-red-600"></span>
+          </label>
+          <label class="block">
+            <span class="mb-1.5 block text-sm font-medium">Phone</span>
+            <input type="tel" name="phone" placeholder="+92 300 1234567" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+          </label>
+          <label class="block">
+            <span class="mb-1.5 block text-sm font-medium">Designation <span class="text-primary">*</span></span>
+            <input type="text" name="designation" placeholder="e.g. Sales Executive" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+            <span class="field-error mt-1 hidden text-xs text-red-600"></span>
+          </label>
+          <label class="block">
+            <span class="mb-1.5 block text-sm font-medium">Department</span>
+            <select name="department" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary">
+              <option value="">Select department</option>
+              <option>Sales</option>
+              <option>Marketing</option>
+              <option>Support</option>
+              <option>Operations</option>
+              <option>Management</option>
+              <option>IT</option>
+            </select>
+          </label>
+          <label class="block">
+            <span class="mb-1.5 block text-sm font-medium">Role <span class="text-primary">*</span></span>
+            <select name="role" id="addUserRole" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"></select>
+            <span class="field-error mt-1 hidden text-xs text-red-600"></span>
+          </label>
+        </div>
+
+        <!-- Role access preview -->
+        <div id="addUserRoleHint" class="rounded-lg border border-primary/20 bg-primary-light p-3 text-xs text-gray-700"></div>
+
+        <div class="space-y-3 rounded-lg border border-gray-200 p-3">
+          <label class="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="sendInvite" checked class="h-4 w-4 accent-primary" />
+            Send invite email (user sets their own password)
+          </label>
+          <label class="flex items-center gap-2 text-sm">
+            <input type="checkbox" name="forcePasswordChange" checked class="h-4 w-4 accent-primary" />
+            Force password change on first login
+          </label>
+        </div>
+
+        <div class="flex justify-end gap-3 border-t border-gray-200 pt-4">
+          <button type="button" data-close class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium hover:bg-gray-50">Cancel</button>
+          <button type="submit" class="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark">Create user</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: CHANGE ROLE ===================== -->
+  <div id="changeRoleModal" class="modal fixed inset-0 z-40 hidden items-center justify-center bg-black/50 p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white shadow-xl">
+      <div class="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+        <h3 class="text-lg font-semibold">Change Role</h3>
+        <button data-close class="rounded-lg p-1.5 hover:bg-gray-100" aria-label="Close">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <form id="changeRoleForm" class="space-y-4 px-6 py-5">
+        <input type="hidden" name="userId" />
+        <p class="text-sm text-gray-600">Changing role for <span id="changeRoleName" class="font-semibold text-black"></span></p>
+        <label class="block">
+          <span class="mb-1.5 block text-sm font-medium">New role</span>
+          <select name="role" id="changeRoleSelect" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"></select>
+        </label>
+        <div id="changeRoleHint" class="rounded-lg border border-primary/20 bg-primary-light p-3 text-xs text-gray-700"></div>
+        <div class="flex justify-end gap-3 border-t border-gray-200 pt-4">
+          <button type="button" data-close class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium hover:bg-gray-50">Cancel</button>
+          <button type="submit" class="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark">Update role</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: DELETE USER ===================== -->
+  <div id="deleteModal" class="modal fixed inset-0 z-40 hidden items-center justify-center bg-black/50 p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+      <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-light text-primary">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
+      </div>
+      <h3 class="text-lg font-semibold">Delete user?</h3>
+      <p class="mt-1 text-sm text-gray-600">Are you sure you want to delete <span id="deleteName" class="font-semibold text-black"></span>? This action cannot be undone.</p>
+      <input type="hidden" id="deleteId" />
+      <div class="mt-6 flex justify-end gap-3">
+        <button data-close class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium hover:bg-gray-50">Cancel</button>
+        <button id="confirmDelete" class="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark">Yes, delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: NEW ROLE ===================== -->
+  <div id="newRoleModal" class="modal fixed inset-0 z-40 hidden items-center justify-center bg-black/50 p-4">
+    <div class="w-full max-w-md rounded-2xl bg-white shadow-xl">
+      <div class="flex items-center justify-between border-b border-gray-200 px-6 py-4">
+        <h3 class="text-lg font-semibold">New Role</h3>
+        <button data-close class="rounded-lg p-1.5 hover:bg-gray-100" aria-label="Close">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <form id="newRoleForm" class="space-y-4 px-6 py-5" novalidate>
+        <label class="block">
+          <span class="mb-1.5 block text-sm font-medium">Role name <span class="text-primary">*</span></span>
+          <input type="text" name="label" placeholder="e.g. Finance Officer" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+          <span class="field-error mt-1 hidden text-xs text-red-600"></span>
+        </label>
+        <label class="block">
+          <span class="mb-1.5 block text-sm font-medium">Description</span>
+          <input type="text" name="desc" placeholder="What is this role for?" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+        </label>
+        <label class="block">
+          <span class="mb-1.5 block text-sm font-medium">Start from</span>
+          <select name="copyFrom" id="newRoleFrom" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"></select>
+          <span class="mt-1 block text-xs text-gray-500">You can copy the permissions of an existing role, then edit them in Capabilities.</span>
+        </label>
+        <div class="flex justify-end gap-3 border-t border-gray-200 pt-4">
+          <button type="button" data-close class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium hover:bg-gray-50">Cancel</button>
+          <button type="submit" class="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark">Create role</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: DELETE ROLE ===================== -->
+  <div id="deleteRoleModal" class="modal fixed inset-0 z-40 hidden items-center justify-center bg-black/50 p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+      <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary-light text-primary">
+        <svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg>
+      </div>
+      <h3 class="text-lg font-semibold">Delete role?</h3>
+      <p class="mt-1 text-sm text-gray-600">Are you sure you want to delete the <span id="deleteRoleName" class="font-semibold text-black"></span> role? This action cannot be undone.</p>
+      <div class="mt-6 flex justify-end gap-3">
+        <button data-close class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium hover:bg-gray-50">Cancel</button>
+        <button id="confirmDeleteRole" class="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark">Yes, delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="pointer-events-none fixed bottom-6 right-6 z-50 hidden max-w-xs rounded-lg bg-black px-4 py-3 text-sm text-white shadow-lg"></div>
+
+  <script>
+  /* =====================================================================
+     NEST.JS INTEGRATION GUIDE
+     ---------------------------------------------------------------------
+     1. All backend work lives inside the `api` object. Every function
+        currently returns mock data. Just replace it with a fetch() call.
+     2. Form field names (name, email, phone, designation, department,
+        role, sendInvite, forcePasswordChange) are kept the same so they
+        match a typical CreateUserDto directly.
+     3. The rendering functions (renderUsers, renderStats, etc.) only show
+        the data returned by the api, so nothing needs to change in them.
+     4. Roles now come from the backend: GET /roles (api.getRoles). Role
+        shape: { label, desc, perms: { leads: ['view','edit'], ... }, system }
+     ===================================================================== */
+
+  const API_BASE = '/api'; // Nest.js base URL
+
+  /* ---------- Permission modules + actions ---------- */
+  const ACTIONS = ['view', 'create', 'edit', 'delete'];
+  const MODULES = {
+    leads: 'Leads', customers: 'Customers', deals: 'Deals',
+    reports: 'Reports', users: 'User Management', settings: 'System Settings'
+  };
+
+  /* ---------- Default roles (these will come from the backend: GET /roles) ---------- */
+  const ROLES = {
+    super_admin: {
+      label: 'Super Admin', badge: 'bg-primary text-white', system: true,
+      desc: 'Whole access. Can view, create, edit and delete everything, including users and settings.',
+      perms: { leads: ACTIONS, customers: ACTIONS, deals: ACTIONS, reports: ACTIONS, users: ACTIONS, settings: ACTIONS }
+    },
+    admin: {
+      label: 'Admin', badge: 'bg-primary-light text-primary', system: true,
+      desc: 'Can manage all CRM data and users, but cannot change system settings.',
+      perms: { leads: ACTIONS, customers: ACTIONS, deals: ACTIONS, reports: ACTIONS, users: ['view','create','edit'], settings: ['view'] }
+    },
+    manager: {
+      label: 'Manager', badge: 'bg-gray-900 text-white', system: true,
+      desc: 'Can view and edit team data and reports. Cannot manage users.',
+      perms: { leads: ['view','create','edit'], customers: ['view','create','edit'], deals: ['view','create','edit'], reports: ['view','create'], users: ['view'], settings: [] }
+    },
+    sales: {
+      label: 'Sales Executive', badge: 'bg-gray-200 text-gray-900', system: true,
+      desc: 'Can work with leads, customers and deals only. No access to reports or users.',
+      perms: { leads: ['view','create','edit'], customers: ['view','create','edit'], deals: ['view','create','edit'], reports: [], users: [], settings: [] }
+    },
+    support: {
+      label: 'Support Agent', badge: 'bg-gray-200 text-gray-900', system: true,
+      desc: 'Can view and update customer data. No access to deals or reports.',
+      perms: { leads: ['view'], customers: ['view','edit'], deals: [], reports: [], users: [], settings: [] }
+    },
+    viewer: {
+      label: 'Viewer (Read-only)', badge: 'bg-white text-gray-700 border border-gray-300', system: true,
+      desc: 'Read-only access. Can view data but cannot create, edit or delete anything.',
+      perms: { leads: ['view'], customers: ['view'], deals: ['view'], reports: ['view'], users: [], settings: [] }
+    }
+  };
+  const CUSTOM_ROLE_BADGE = 'bg-white text-primary border border-primary/30';
+
+  /* ---------- MOCK DATA (demo only, remove when integrating) ---------- */
+  let MOCK_ROLES = structuredClone(ROLES);
+  let MOCK_ME = {
+    id: 1, name: 'Mirza Abbas', email: 'abbas@company.com', phone: '+92 300 1111111',
+    designation: 'CEO', department: 'Management', role: 'super_admin', avatarUrl: '',
+    createdAt: '2026-01-05', lastLogin: '2026-10-14T19:50:00'
+  };
+  let MOCK_USERS = [
+    { id: 1, name: 'Mirza Abbas',   email: 'abbas@company.com',  phone: '+92 300 1111111', designation: 'CEO',               department: 'Management', role: 'super_admin', status: 'active',   lastActive: '2026-10-14T19:50:00', createdAt: '2026-01-05' },
+    { id: 2, name: 'Sara Khan',     email: 'sara@company.com',   phone: '+92 301 2222222', designation: 'Operations Lead',   department: 'Operations', role: 'admin',       status: 'active',   lastActive: '2026-10-14T18:10:00', createdAt: '2026-02-11' },
+    { id: 3, name: 'Hamza Ali',     email: 'hamza@company.com',  phone: '+92 302 3333333', designation: 'Sales Manager',     department: 'Sales',      role: 'manager',     status: 'active',   lastActive: '2026-10-13T16:30:00', createdAt: '2026-03-02' },
+    { id: 4, name: 'Ayesha Noor',   email: 'ayesha@company.com', phone: '+92 303 4444444', designation: 'Sales Executive',   department: 'Sales',      role: 'sales',       status: 'active',   lastActive: '2026-10-14T12:05:00', createdAt: '2026-04-19' },
+    { id: 5, name: 'Bilal Ahmed',   email: 'bilal@company.com',  phone: '+92 304 5555555', designation: 'Sales Executive',   department: 'Sales',      role: 'sales',       status: 'inactive', lastActive: '2026-08-02T10:00:00', createdAt: '2026-04-19' },
+    { id: 6, name: 'Zainab Fatima', email: 'zainab@company.com', phone: '+92 305 6666666', designation: 'Support Agent',     department: 'Support',    role: 'support',     status: 'active',   lastActive: '2026-10-14T09:40:00', createdAt: '2026-06-23' },
+    { id: 7, name: 'Usman Tariq',   email: 'usman@company.com',  phone: '',                designation: 'Marketing Analyst', department: 'Marketing',  role: 'viewer',      status: 'pending',  lastActive: null,                  createdAt: '2026-10-12' },
+    { id: 8, name: 'Hira Malik',    email: 'hira@company.com',   phone: '+92 306 7777777', designation: 'Account Manager',   department: 'Sales',      role: 'manager',     status: 'active',   lastActive: '2026-10-12T15:20:00', createdAt: '2026-07-08' }
+  ];
+  let MOCK_ACTIVITY = [
+    { text: 'You invited Usman Tariq as Viewer (Read-only)', at: '2026-10-12T11:02:00' },
+    { text: 'You changed Hira Malik from Sales Executive to Manager', at: '2026-10-09T14:30:00' },
+    { text: 'You deactivated Bilal Ahmed', at: '2026-08-02T10:15:00' }
+  ];
+  const logActivity = (text) => MOCK_ACTIVITY.unshift({ text, at: new Date().toISOString() });
+
+  /* =====================================================================
+     API LAYER: plug in your Nest.js endpoints here.
+     Under each function, the TODO comment shows the fetch() call to use.
+     ===================================================================== */
+  const api = {
+    /* ----- Users ----- */
+    async getUsers() {
+      // TODO: const res = await fetch(`${API_BASE}/users`, { credentials: 'include' }); return res.json();
+      return structuredClone(MOCK_USERS);
+    },
+    async createUser(payload) {
+      // TODO: const res = await fetch(`${API_BASE}/users`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload), credentials: 'include' }); return res.json();
+      const user = {
+        id: Date.now(), name: payload.name, email: payload.email, phone: payload.phone,
+        designation: payload.designation, department: payload.department, role: payload.role,
+        status: payload.sendInvite ? 'pending' : 'active', lastActive: null,
+        createdAt: new Date().toISOString().slice(0, 10)
+      };
+      MOCK_USERS.unshift(user);
+      logActivity(`You added ${user.name} as ${MOCK_ROLES[user.role].label}`);
+      return user;
+    },
+    async updateUserRole(id, role) {
+      // TODO: await fetch(`${API_BASE}/users/${id}/role`, { method: 'PATCH', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ role }), credentials: 'include' });
+      const u = MOCK_USERS.find(x => x.id === id);
+      const old = MOCK_ROLES[u.role]?.label || u.role;
+      u.role = role;
+      logActivity(`You changed ${u.name} from ${old} to ${MOCK_ROLES[role].label}`);
+    },
+    async updateUserStatus(id, status) {
+      // TODO: await fetch(`${API_BASE}/users/${id}/status`, { method: 'PATCH', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ status }), credentials: 'include' });
+      const u = MOCK_USERS.find(x => x.id === id);
+      u.status = status;
+      logActivity(`You ${status === 'active' ? 'activated' : 'deactivated'} ${u.name}`);
+    },
+    async deleteUser(id) {
+      // TODO: await fetch(`${API_BASE}/users/${id}`, { method: 'DELETE', credentials: 'include' });
+      const u = MOCK_USERS.find(x => x.id === id);
+      MOCK_USERS = MOCK_USERS.filter(x => x.id !== id);
+      logActivity(`You deleted ${u.name}`);
+    },
+
+    /* ----- Roles / Capabilities ----- */
+    async getRoles() {
+      // TODO: const res = await fetch(`${API_BASE}/roles`, { credentials: 'include' }); return res.json();
+      //       (object keyed by role key: { admin: { label, desc, perms, system }, ... })
+      return structuredClone(MOCK_ROLES);
+    },
+    async createRole({ key, label, desc, perms }) {
+      // TODO: const res = await fetch(`${API_BASE}/roles`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ label, desc, perms }), credentials: 'include' }); return res.json();
+      MOCK_ROLES[key] = { label, desc, perms, badge: CUSTOM_ROLE_BADGE, system: false };
+      logActivity(`You created the role ${label}`);
+      return key;
+    },
+    async updateRole(key, payload) {
+      // TODO: await fetch(`${API_BASE}/roles/${key}`, { method: 'PATCH', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload), credentials: 'include' });
+      Object.assign(MOCK_ROLES[key], payload);
+      logActivity(`You updated the capabilities of ${MOCK_ROLES[key].label}`);
+    },
+    async deleteRole(key) {
+      // TODO: await fetch(`${API_BASE}/roles/${key}`, { method: 'DELETE', credentials: 'include' });
+      logActivity(`You deleted the role ${MOCK_ROLES[key].label}`);
+      delete MOCK_ROLES[key];
+    },
+
+    /* ----- My profile ----- */
+    async getMe() {
+      // TODO: const res = await fetch(`${API_BASE}/auth/me`, { credentials: 'include' }); return res.json();
+      return structuredClone(MOCK_ME);
+    },
+    async updateMe(payload, avatarFile) {
+      // TODO: use FormData for the photo:
+      //   const fd = new FormData(); Object.entries(payload).forEach(([k, v]) => fd.append(k, v)); if (avatarFile) fd.append('avatar', avatarFile);
+      //   const res = await fetch(`${API_BASE}/users/me`, { method: 'PATCH', body: fd, credentials: 'include' }); return res.json();
+      const { name, email, phone, designation, department } = payload;
+      Object.assign(MOCK_ME, { name, email, phone, designation, department });
+      if (payload.removeAvatar) MOCK_ME.avatarUrl = '';
+      if (avatarFile) MOCK_ME.avatarUrl = URL.createObjectURL(avatarFile);
+      const u = MOCK_USERS.find(x => x.id === MOCK_ME.id);
+      if (u) Object.assign(u, { name, email, phone, designation, department });
+      logActivity('You updated your profile');
+      return structuredClone(MOCK_ME);
+    },
+    async changePassword(payload) {
+      // TODO: await fetch(`${API_BASE}/auth/change-password`, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload), credentials: 'include' });
+      //       (backend current password check karega aur error dega agar galat ho)
+      logActivity('You changed your password');
+    },
+
+    /* ----- Activity / settings / auth ----- */
+    async getActivity() {
+      // TODO: const res = await fetch(`${API_BASE}/activity`, { credentials: 'include' }); return res.json();
+      return structuredClone(MOCK_ACTIVITY);
+    },
+    async saveSettings(data) {
+      // TODO: await fetch(`${API_BASE}/settings`, { method: 'PUT', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data), credentials: 'include' });
+      return data;
+    },
+    async logout() {
+      // TODO: await fetch(`${API_BASE}/auth/logout`, { method: 'POST', credentials: 'include' }); window.location.href = '/login';
+    }
+  };
+
+  /* =====================================================================
+     UI CODE (is mein change ki zarurat nahi)
+     ===================================================================== */
+  const $  = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const field = (form, name) => form.elements.namedItem(name);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  const initials = (n) => (n || '?').split(' ').filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+  const PAGE_SIZE = 6;
+
+  let users = [];
+  let me = null;
+  let page = 1;
+
+  function fmtDate(iso) {
+    if (!iso) return 'Never';
+    const d = new Date(iso);
+    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) + ', ' +
+           d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  }
+  const fmtDay = (iso) => iso ? new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
+
+  function avatarHTML(person, sizeCls, textCls = 'text-sm') {
+    if (person.avatarUrl) return `<img src="${esc(person.avatarUrl)}" alt="" class="${sizeCls} rounded-full object-cover" />`;
+    return `<div class="${sizeCls} flex items-center justify-center rounded-full bg-primary font-semibold text-white ${textCls}">${esc(initials(person.name))}</div>`;
+  }
+
+  function statusBadge(s) {
+    const map = {
+      active:   ['Active',   'bg-green-50 text-green-700', 'bg-green-500'],
+      inactive: ['Inactive', 'bg-gray-100 text-gray-600',  'bg-gray-400'],
+      pending:  ['Pending invite', 'bg-amber-50 text-amber-700', 'bg-amber-500']
+    };
+    const [label, cls, dot] = map[s];
+    return `<span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${cls}"><span class="h-1.5 w-1.5 rounded-full ${dot}"></span>${label}</span>`;
+  }
+  const getRole = (key) => ROLES[key] || { label: key, badge: 'bg-gray-100 text-gray-600', desc: '', perms: {} };
+  const roleBadge = (key) => `<span class="inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${getRole(key).badge}">${esc(getRole(key).label)}</span>`;
+
+  function roleHint(key) {
+    const r = ROLES[key];
+    if (!r) return '';
+    const mods = Object.entries(r.perms).filter(([, a]) => a.length)
+      .map(([m, a]) => `<li><span class="font-medium">${MODULES[m] || m}:</span> ${a.join(', ')}</li>`).join('');
+    return `<p class="mb-1.5 font-medium text-black">${esc(r.desc)}</p><ul class="list-disc space-y-0.5 pl-4">${mods || '<li>No access</li>'}</ul>`;
+  }
+
+  const normalizePerms = (p = {}) => Object.fromEntries(Object.keys(MODULES).map(m => [m, ACTIONS.filter(a => (p[m] || []).includes(a))]));
+
+  /* ---------- Navigation ---------- */
+  const TITLES = {
+    dashboard: 'Admin Dashboard', profile: 'My Profile', users: 'Users', roles: 'Roles & Permissions',
+    capabilities: 'Capabilities', activity: 'Activity Log', settings: 'Settings'
+  };
+  function showView(name, keepSidebar = false) {
+    $$('[data-view]').forEach(el => el.classList.toggle('hidden', el.dataset.view !== name));
+    $$('.nav-link').forEach(b => {
+      const on = b.dataset.nav === name;
+      b.classList.toggle('bg-primary', on);
+      b.classList.toggle('text-white', on);
+      b.classList.toggle('text-gray-700', !on);
+      b.classList.toggle('hover:bg-primary-light', !on);
+      b.classList.toggle('hover:text-primary', !on);
+      b.classList.toggle('shadow-md', on);
+      b.classList.toggle('shadow-primary/20', on);
+    });
+    $('#pageTitle').textContent = TITLES[name];
+    if (name !== 'dashboard') setSubmenu(true); // keep dropdown open on child pages
+    if (!keepSidebar) closeSidebar();           // dropdown parent click should not close the sidebar
+    if (name === 'activity') renderActivity();
+  }
+  document.addEventListener('click', (e) => {
+    const nav = e.target.closest('[data-nav]');
+    if (nav) showView(nav.dataset.nav, nav.id === 'adminMenuBtn');
+  });
+
+  function openSidebar()  { $('#sidebar').classList.remove('-translate-x-full'); $('#sidebarOverlay').classList.remove('hidden'); }
+  function closeSidebar() { $('#sidebar').classList.add('-translate-x-full');    $('#sidebarOverlay').classList.add('hidden'); }
+  $('#menuBtn').addEventListener('click', openSidebar);
+  $('#sidebarOverlay').addEventListener('click', closeSidebar);
+
+  /* ---------- Sidebar: dropdown + collapse (icons only) ---------- */
+  function setSubmenu(open) {
+    $('#adminSubmenu').classList.toggle('open', open);
+    $('#adminMenuBtn').setAttribute('aria-expanded', String(open));
+    $('#adminMenuBtn .sb-chevron').classList.toggle('rotate-180', open);
+  }
+  $('#adminMenuBtn').addEventListener('click', () => {
+    setSubmenu(!$('#adminSubmenu').classList.contains('open'));
+  });
+  $('#sidebarClose').addEventListener('click', closeSidebar); // mobile drawer close
+
+  $('#sidebarToggle').addEventListener('click', () => {
+    if (window.innerWidth < 1024) { closeSidebar(); return; } // mobile: close the drawer
+    const sb = $('#sidebar');
+    sb.classList.toggle('collapsed');
+    try { localStorage.setItem('sidebarCollapsed', sb.classList.contains('collapsed') ? '1' : '0'); } catch (e) {}
+  });
+  try { if (localStorage.getItem('sidebarCollapsed') === '1') $('#sidebar').classList.add('collapsed'); } catch (e) {}
+
+  /* ---------- Modals ---------- */
+  function openModal(id)  { const m = $(id); m.classList.remove('hidden'); m.classList.add('flex'); }
+  function closeModals()  { $$('.modal').forEach(m => { m.classList.add('hidden'); m.classList.remove('flex'); }); }
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-close]') || e.target.classList.contains('modal')) closeModals();
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModals(); });
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.add('hidden'), 2800);
+  }
+
+  function showErrors(form, errors, names) {
+    names.forEach(k => {
+      const err = field(form, k).closest('label').querySelector('.field-error');
+      err.textContent = errors[k] || '';
+      err.classList.toggle('hidden', !errors[k]);
+    });
+    return Object.keys(errors).length === 0;
+  }
+
+  /* ---------- Render: my profile (top bar, profile page, settings) ---------- */
+  let pendingAvatarFile = null, pendingAvatarUrl = '', removeAvatarFlag = false;
+
+  function renderSettingsAvatar() {
+    const url = removeAvatarFlag ? '' : (pendingAvatarUrl || me.avatarUrl || '');
+    $('#settingsAvatar').innerHTML = avatarHTML({ name: me.name, avatarUrl: url }, 'h-16 w-16', 'text-lg');
+  }
+
+  function renderMe() {
+    if (!me) return;
+    $('#meName').textContent = me.name;
+    $('#meRole').textContent = getRole(me.role).label;
+    $('#meAvatar').innerHTML = avatarHTML(me, 'h-10 w-10');
+    $('#sbAvatar').innerHTML = avatarHTML(me, 'h-9 w-9');
+    $('#sbName').textContent = me.name;
+    $('#sbRole').textContent = getRole(me.role).label;
+
+    $('#profileAvatar').innerHTML = avatarHTML(me, 'h-20 w-20', 'text-2xl');
+    $('#profileName').textContent = me.name;
+    $('#profileDesignation').textContent = [me.designation, me.department].filter(Boolean).join(' · ');
+
+    const rows = [
+      ['Email', esc(me.email)], ['Phone', esc(me.phone || '—')],
+      ['Designation', esc(me.designation)], ['Department', esc(me.department || '—')],
+      ['Role', roleBadge(me.role)], ['Member since', fmtDay(me.createdAt)],
+      ['Last login', fmtDate(me.lastLogin)]
+    ];
+    $('#profileDetails').innerHTML = rows.map(([k, v]) => `
+      <div class="rounded-lg border border-gray-200 p-4">
+        <dt class="text-xs uppercase tracking-wide text-gray-500">${k}</dt>
+        <dd class="mt-1 text-sm font-medium">${v}</dd>
+      </div>`).join('');
+
+    const f = $('#profileForm');
+    ['name', 'email', 'phone', 'designation', 'department'].forEach(k => { field(f, k).value = me[k] || ''; });
+    renderSettingsAvatar();
+  }
+
+  /* ---------- Render: dashboard ---------- */
+  function renderStats() {
+    const total = users.length;
+    const active = users.filter(u => u.status === 'active').length;
+    const inactive = users.filter(u => u.status === 'inactive').length;
+    const pending = users.filter(u => u.status === 'pending').length;
+    const cards = [
+      ['Total users', total], ['Active users', active], ['Inactive users', inactive], ['Pending invites', pending]
+    ];
+    $('#statCards').innerHTML = cards.map(([label, val], i) => `
+      <div class="rounded-xl border border-gray-200 bg-white p-5">
+        <p class="text-sm text-gray-500">${label}</p>
+        <p class="mt-2 text-3xl font-bold ${i === 0 ? 'text-primary' : ''}">${val}</p>
+      </div>`).join('');
+
+    $('#recentUsers').innerHTML = [...users].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 5).map(u => `
+      <div class="flex items-center justify-between py-3">
+        <div class="flex items-center gap-3">
+          <div class="flex h-9 w-9 items-center justify-center rounded-full bg-primary-light text-xs font-semibold text-primary">${esc(initials(u.name))}</div>
+          <div>
+            <p class="text-sm font-medium leading-tight">${esc(u.name)}</p>
+            <p class="text-xs text-gray-500 leading-tight">${esc(u.designation)}</p>
+          </div>
+        </div>
+        ${roleBadge(u.role)}
+      </div>`).join('') || '<p class="py-6 text-center text-sm text-gray-500">No users yet.</p>';
+
+    $('#roleBreakdown').innerHTML = Object.entries(ROLES).map(([key, r]) => {
+      const count = users.filter(u => u.role === key).length;
+      const pct = total ? Math.round((count / total) * 100) : 0;
+      return `
+        <div>
+          <div class="mb-1 flex justify-between text-sm"><span>${esc(r.label)}</span><span class="font-medium">${count}</span></div>
+          <div class="h-2 rounded-full bg-gray-100"><div class="h-2 rounded-full bg-primary" style="width:${pct}%"></div></div>
+        </div>`;
+    }).join('');
+  }
+
+  /* ---------- Render: users table ---------- */
+  function filteredUsers() {
+    const q = $('#searchInput').value.trim().toLowerCase();
+    const role = $('#roleFilter').value;
+    const status = $('#statusFilter').value;
+    return users.filter(u =>
+      (!q || [u.name, u.email, u.designation].some(v => (v || '').toLowerCase().includes(q))) &&
+      (!role || u.role === role) && (!status || u.status === status));
+  }
+
+  function renderUsers() {
+    const list = filteredUsers();
+    const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+    if (page > pages) page = pages;
+    const slice = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+    $('#usersTableBody').innerHTML = slice.map(u => `
+      <tr class="hover:bg-gray-50" data-user-id="${u.id}">
+        <td class="px-5 py-3.5">
+          <div class="flex items-center gap-3">
+            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-light text-xs font-semibold text-primary">${esc(initials(u.name))}</div>
+            <div class="min-w-0">
+              <p class="truncate font-medium leading-tight">${esc(u.name)}</p>
+              <p class="truncate text-xs text-gray-500 leading-tight">${esc(u.email)}</p>
+            </div>
+          </div>
+        </td>
+        <td class="px-5 py-3.5">
+          <p class="leading-tight">${esc(u.designation)}</p>
+          <p class="text-xs text-gray-500 leading-tight">${esc(u.department || '')}</p>
+        </td>
+        <td class="px-5 py-3.5">${roleBadge(u.role)}</td>
+        <td class="px-5 py-3.5">${statusBadge(u.status)}</td>
+        <td class="px-5 py-3.5 text-gray-600">${fmtDate(u.lastActive)}</td>
+        <td class="px-5 py-3.5">
+          <div class="flex justify-end gap-1.5">
+            <button data-action="change-role" data-id="${u.id}" class="rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs font-medium hover:bg-gray-50">Change role</button>
+            <button data-action="toggle-status" data-id="${u.id}" class="rounded-lg border border-gray-300 px-2.5 py-1.5 text-xs font-medium hover:bg-gray-50">${u.status === 'active' ? 'Deactivate' : 'Activate'}</button>
+            <button data-action="delete" data-id="${u.id}" class="rounded-lg border border-primary/30 px-2.5 py-1.5 text-xs font-medium text-primary hover:bg-primary-light">Delete</button>
+          </div>
+        </td>
+      </tr>`).join('');
+
+    $('#emptyState').classList.toggle('hidden', list.length > 0);
+    const from = list.length ? (page - 1) * PAGE_SIZE + 1 : 0;
+    $('#paginationInfo').textContent = `Showing ${from}-${Math.min(page * PAGE_SIZE, list.length)} of ${list.length} users`;
+    $('#prevPage').disabled = page <= 1;
+    $('#nextPage').disabled = page >= pages;
+  }
+
+  /* ---------- Render: roles overview page ---------- */
+  function renderRoles() {
+    $('#roleCards').innerHTML = Object.entries(ROLES).map(([key, r]) => {
+      const count = users.filter(u => u.role === key).length;
+      return `
+        <div class="rounded-xl border border-gray-200 bg-white p-5">
+          <div class="mb-2 flex items-center justify-between">
+            <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${r.badge}">${esc(r.label)}</span>
+            <span class="text-xs text-gray-500">${count} user${count === 1 ? '' : 's'}</span>
+          </div>
+          <p class="text-sm text-gray-600">${esc(r.desc)}</p>
+        </div>`;
+    }).join('');
+
+    const head = `<thead class="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500"><tr>
+      <th class="px-5 py-3 font-semibold">Role</th>${Object.values(MODULES).map(m => `<th class="px-3 py-3 font-semibold">${m}</th>`).join('')}</tr></thead>`;
+    const body = `<tbody class="divide-y divide-gray-100">${Object.values(ROLES).map(r => `
+      <tr><td class="px-5 py-3 font-medium">${esc(r.label)}</td>
+      ${Object.keys(MODULES).map(m => {
+        const a = r.perms[m] || [];
+        return `<td class="px-3 py-3 text-xs ${a.length ? 'text-black' : 'text-gray-300'}">${a.length === 4 ? 'Full' : a.length ? a.join(', ') : '—'}</td>`;
+      }).join('')}</tr>`).join('')}</tbody>`;
+    $('#permMatrix').innerHTML = head + body;
+  }
+
+  /* ---------- Capabilities (role management) ---------- */
+  let capSelected = 'super_admin';
+  let capDraft = null;   // working copy of perms
+  let capMeta = null;    // working copy of { label, desc }
+
+  function renderCapabilities() {
+    if (!ROLES[capSelected]) { capSelected = Object.keys(ROLES)[0]; capDraft = null; }
+    const role = ROLES[capSelected];
+    if (!capDraft) { capDraft = normalizePerms(role.perms); capMeta = { label: role.label, desc: role.desc }; }
+    const locked = capSelected === 'super_admin';
+    const custom = !role.system;
+    const count = users.filter(u => u.role === capSelected).length;
+
+    $('#capRoleList').innerHTML = Object.entries(ROLES).map(([key, r]) => {
+      const on = key === capSelected;
+      const n = users.filter(u => u.role === key).length;
+      return `<button type="button" data-cap-role="${key}" class="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 text-left text-sm transition ${on ? 'bg-primary text-white' : 'hover:bg-primary-light'}">
+        <span class="truncate font-medium">${esc(r.label)}</span>
+        <span class="shrink-0 text-xs ${on ? 'text-white/80' : 'text-gray-500'}">${n} user${n === 1 ? '' : 's'}</span>
+      </button>`;
+    }).join('');
+
+    const rows = Object.entries(MODULES).map(([mod, label]) => {
+      const sel = capDraft[mod] || [];
+      const cells = ACTIONS.map(a => `<td class="px-3 py-3 text-center"><input type="checkbox" data-mod="${mod}" data-act="${a}" ${sel.includes(a) ? 'checked' : ''} ${locked ? 'disabled' : ''} class="h-4 w-4 accent-primary disabled:opacity-50" aria-label="${label} ${a}" /></td>`).join('');
+      const all = ACTIONS.every(a => sel.includes(a));
+      return `<tr><td class="px-4 py-3 font-medium">${label}</td>${cells}
+        <td class="px-3 py-3 text-center"><input type="checkbox" data-mod="${mod}" data-act="__all" ${all ? 'checked' : ''} ${locked ? 'disabled' : ''} class="h-4 w-4 accent-primary disabled:opacity-50" aria-label="${label} all" /></td></tr>`;
+    }).join('');
+
+    const meta = custom ? `
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <label class="block">
+          <span class="mb-1.5 block text-sm font-medium">Role name</span>
+          <input id="capName" type="text" value="${esc(capMeta.label)}" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+        </label>
+        <label class="block">
+          <span class="mb-1.5 block text-sm font-medium">Description</span>
+          <input id="capDesc" type="text" value="${esc(capMeta.desc)}" class="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary" />
+        </label>
+      </div>` : '';
+
+    const footer = locked
+      ? `<p class="rounded-lg border border-primary/20 bg-primary-light p-3 text-xs text-gray-700">Super Admin ke paas hamesha poora access hota hai, isliye isay edit nahi kar sakte.</p>`
+      : `<div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 pt-4">
+          <div>${custom ? '<button type="button" data-cap-action="delete" class="rounded-lg border border-primary/30 px-4 py-2.5 text-sm font-medium text-primary hover:bg-primary-light">Delete role</button>' : ''}</div>
+          <div class="flex gap-3">
+            <button type="button" data-cap-action="reset" class="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium hover:bg-gray-50">Reset</button>
+            <button type="button" data-cap-action="save" class="rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark">Save changes</button>
+          </div>
+        </div>`;
+
+    $('#capEditor').innerHTML = `
+      <div class="flex items-start justify-between gap-3 border-b border-gray-200 px-5 py-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="font-semibold">${esc(role.label)}</h3>
+            ${role.system ? '<span class="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600">Built-in</span>' : '<span class="rounded-full bg-primary-light px-2 py-0.5 text-xs text-primary">Custom</span>'}
+          </div>
+          <p class="mt-0.5 text-sm text-gray-500">${esc(role.desc)}</p>
+        </div>
+        <span class="shrink-0 text-xs text-gray-500">${count} user${count === 1 ? '' : 's'}</span>
+      </div>
+      <div class="space-y-5 p-5">
+        ${meta}
+        <div class="overflow-x-auto rounded-lg border border-gray-200">
+          <table class="w-full min-w-[520px] text-left text-sm">
+            <thead class="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
+              <tr>
+                <th class="px-4 py-3 font-semibold">Module</th>
+                <th class="px-3 py-3 text-center font-semibold">View</th>
+                <th class="px-3 py-3 text-center font-semibold">Create</th>
+                <th class="px-3 py-3 text-center font-semibold">Edit</th>
+                <th class="px-3 py-3 text-center font-semibold">Delete</th>
+                <th class="px-3 py-3 text-center font-semibold">All</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-gray-100">${rows}</tbody>
+          </table>
+        </div>
+        <p class="text-xs text-gray-500">Note: Create, Edit ya Delete dene ke liye View access zaroori hai, isliye wo khud on ho jata hai.</p>
+        ${footer}
+      </div>`;
+  }
+
+  function selectCapRole(key) { capSelected = key; capDraft = null; renderCapabilities(); }
+
+  $('#capRoleList').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cap-role]');
+    if (b) selectCapRole(b.dataset.capRole);
+  });
+
+  $('#capEditor').addEventListener('input', (e) => {
+    if (e.target.id === 'capName') capMeta.label = e.target.value;
+    if (e.target.id === 'capDesc') capMeta.desc = e.target.value;
+  });
+
+  $('#capEditor').addEventListener('change', (e) => {
+    const c = e.target.closest('input[data-mod]');
+    if (!c) return;
+    const mod = c.dataset.mod, act = c.dataset.act;
+    let set = new Set(capDraft[mod] || []);
+    if (act === '__all') set = c.checked ? new Set(ACTIONS) : new Set();
+    else if (c.checked) { set.add(act); set.add('view'); }
+    else { set.delete(act); if (act === 'view') set.clear(); }
+    capDraft[mod] = ACTIONS.filter(a => set.has(a));
+    renderCapabilities();
+  });
+
+  $('#capEditor').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-cap-action]');
+    if (!b) return;
+    const action = b.dataset.capAction;
+
+    if (action === 'reset') { capDraft = null; renderCapabilities(); toast('Changes reset'); }
+
+    if (action === 'save') {
+      const role = ROLES[capSelected];
+      const payload = { perms: capDraft };
+      if (!role.system) {
+        const label = capMeta.label.trim();
+        if (!label) return toast('Role name likhna zaroori hai');
+        if (Object.entries(ROLES).some(([k, r]) => k !== capSelected && r.label.toLowerCase() === label.toLowerCase())) return toast('Is naam ka role pehle se majood hai');
+        payload.label = label;
+        payload.desc = capMeta.desc.trim();
+      }
+      await api.updateRole(capSelected, payload);
+      capDraft = null;
+      await reloadAll();
+      toast(`${ROLES[capSelected].label} updated`);
+    }
+
+    if (action === 'delete') {
+      const n = users.filter(u => u.role === capSelected).length;
+      if (n) return toast(`Pehle ${n} user(s) ka role change karo, phir delete karo`);
+      $('#deleteRoleName').textContent = ROLES[capSelected].label;
+      openModal('#deleteRoleModal');
+    }
+  });
+
+  $('#confirmDeleteRole').addEventListener('click', async () => {
+    const name = ROLES[capSelected].label;
+    await api.deleteRole(capSelected);
+    capSelected = 'admin'; capDraft = null;
+    closeModals();
+    await reloadAll();
+    toast(`${name} deleted`);
+  });
+
+  /* New role */
+  $('#openNewRole').addEventListener('click', () => {
+    const f = $('#newRoleForm');
+    f.reset();
+    showErrors(f, {}, ['label']);
+    $('#newRoleFrom').innerHTML = '<option value="">Empty (no access)</option>' +
+      Object.entries(ROLES).map(([k, r]) => `<option value="${k}">${esc(r.label)}</option>`).join('');
+    openModal('#newRoleModal');
+  });
+
+  $('#newRoleForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const label = field(f, 'label').value.trim();
+    const desc = field(f, 'desc').value.trim();
+    const from = field(f, 'copyFrom').value;
+
+    const errors = {};
+    if (!label) errors.label = 'Role name is required';
+    else if (Object.values(ROLES).some(r => r.label.toLowerCase() === label.toLowerCase())) errors.label = 'This role already exists';
+    if (!showErrors(f, errors, ['label'])) return;
+
+    // NOTE: real key backend dega. Ye sirf demo ke liye local slug hai.
+    let key = 'custom_' + (label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'role');
+    while (ROLES[key]) key += '_2';
+
+    await api.createRole({ key, label, desc: desc || 'Custom role', perms: normalizePerms(from ? ROLES[from].perms : {}) });
+    closeModals();
+    capSelected = key; capDraft = null;
+    showView('capabilities');
+    await reloadAll();
+    toast(`${label} created. Ab uski capabilities set karo`);
+  });
+
+  /* ---------- Render: activity ---------- */
+  async function renderActivity() {
+    const items = await api.getActivity();
+    $('#activityList').innerHTML = items.map(a => `
+      <div class="flex items-start gap-3 px-5 py-3.5">
+        <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary"></span>
+        <div><p class="text-sm">${esc(a.text)}</p><p class="text-xs text-gray-500">${fmtDate(a.at)}</p></div>
+      </div>`).join('') || '<p class="px-5 py-10 text-center text-sm text-gray-500">No activity yet.</p>';
+  }
+
+  /* ---------- Role selects (add user / change role / filter) ---------- */
+  function fillRoleSelects() {
+    const opts = Object.entries(ROLES).map(([k, r]) => `<option value="${k}">${esc(r.label)}</option>`).join('');
+    const prev = { add: $('#addUserRole').value, change: $('#changeRoleSelect').value, filter: $('#roleFilter').value };
+    $('#addUserRole').innerHTML = opts;
+    $('#changeRoleSelect').innerHTML = opts;
+    $('#roleFilter').innerHTML = '<option value="">All roles</option>' + opts;
+    if (ROLES[prev.add]) $('#addUserRole').value = prev.add;
+    if (ROLES[prev.change]) $('#changeRoleSelect').value = prev.change;
+    if (ROLES[prev.filter]) $('#roleFilter').value = prev.filter;
+  }
+
+  async function refresh() {
+    users = await api.getUsers();
+    renderStats(); renderUsers(); renderRoles(); renderCapabilities();
+  }
+
+  async function loadRoles() {
+    const fresh = await api.getRoles();
+    Object.keys(ROLES).forEach(k => delete ROLES[k]);
+    Object.assign(ROLES, fresh);
+  }
+
+  async function reloadAll() {
+    await loadRoles();
+    fillRoleSelects();
+    await refresh();
+    renderMe();
+  }
+
+  /* ---------- Events: filters + pagination ---------- */
+  ['#searchInput', '#roleFilter', '#statusFilter'].forEach(s =>
+    $(s).addEventListener('input', () => { page = 1; renderUsers(); }));
+  $('#prevPage').addEventListener('click', () => { page--; renderUsers(); });
+  $('#nextPage').addEventListener('click', () => { page++; renderUsers(); });
+
+  /* ---------- Events: table actions ---------- */
+  $('#usersTableBody').addEventListener('click', async (e) => {
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    const id = Number(btn.dataset.id);
+    const u = users.find(x => x.id === id);
+
+    if (btn.dataset.action === 'change-role') {
+      field($('#changeRoleForm'), 'userId').value = id;
+      $('#changeRoleName').textContent = u.name;
+      $('#changeRoleSelect').value = u.role;
+      $('#changeRoleHint').innerHTML = roleHint(u.role);
+      openModal('#changeRoleModal');
+    }
+    if (btn.dataset.action === 'toggle-status') {
+      await api.updateUserStatus(id, u.status === 'active' ? 'inactive' : 'active');
+      toast(`${u.name} ${u.status === 'active' ? 'deactivated' : 'activated'}`);
+      refresh();
+    }
+    if (btn.dataset.action === 'delete') {
+      $('#deleteId').value = id;
+      $('#deleteName').textContent = u.name;
+      openModal('#deleteModal');
+    }
+  });
+
+  /* ---------- Add user ---------- */
+  $('#openAddUser').addEventListener('click', () => {
+    $('#addUserForm').reset();
+    $$('#addUserForm .field-error').forEach(e => e.classList.add('hidden'));
+    $('#addUserRoleHint').innerHTML = roleHint($('#addUserRole').value);
+    openModal('#addUserModal');
+  });
+  $('#addUserRole').addEventListener('change', (e) => { $('#addUserRoleHint').innerHTML = roleHint(e.target.value); });
+
+  $('#addUserForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const data = {
+      name: field(f, 'name').value.trim(), email: field(f, 'email').value.trim(), phone: field(f, 'phone').value.trim(),
+      designation: field(f, 'designation').value.trim(), department: field(f, 'department').value,
+      role: field(f, 'role').value, sendInvite: field(f, 'sendInvite').checked, forcePasswordChange: field(f, 'forcePasswordChange').checked
+    };
+    const errors = {};
+    if (!data.name) errors.name = 'Name is required';
+    if (!/^\S+@\S+\.\S+$/.test(data.email)) errors.email = 'Enter a valid email';
+    else if (users.some(u => u.email.toLowerCase() === data.email.toLowerCase())) errors.email = 'This email already exists';
+    if (!data.designation) errors.designation = 'Designation is required';
+    if (!data.role) errors.role = 'Select a role';
+    if (!showErrors(f, errors, ['name', 'email', 'designation', 'role'])) return;
+
+    await api.createUser(data);
+    closeModals();
+    toast(`${data.name} added successfully`);
+    refresh();
+  });
+
+  /* ---------- Change role ---------- */
+  $('#changeRoleSelect').addEventListener('change', (e) => { $('#changeRoleHint').innerHTML = roleHint(e.target.value); });
+  $('#changeRoleForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = Number(field(e.target, 'userId').value);
+    await api.updateUserRole(id, field(e.target, 'role').value);
+    closeModals();
+    toast('Role updated');
+    refresh();
+  });
+
+  /* ---------- Delete user ---------- */
+  $('#confirmDelete').addEventListener('click', async () => {
+    await api.deleteUser(Number($('#deleteId').value));
+    closeModals();
+    toast('User deleted');
+    refresh();
+  });
+
+  /* ---------- Settings: profile photo ---------- */
+  $('#avatarInput').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) { toast('Photo 2MB se chhoti honi chahiye'); e.target.value = ''; return; }
+    pendingAvatarFile = file;
+    pendingAvatarUrl = URL.createObjectURL(file);
+    removeAvatarFlag = false;
+    renderSettingsAvatar();
+  });
+  $('#removeAvatar').addEventListener('click', () => {
+    pendingAvatarFile = null; pendingAvatarUrl = ''; removeAvatarFlag = true;
+    $('#avatarInput').value = '';
+    renderSettingsAvatar();
+  });
+
+  /* ---------- Settings: edit profile ---------- */
+  $('#profileForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const data = {
+      name: field(f, 'name').value.trim(), email: field(f, 'email').value.trim(), phone: field(f, 'phone').value.trim(),
+      designation: field(f, 'designation').value.trim(), department: field(f, 'department').value
+    };
+    const errors = {};
+    if (!data.name) errors.name = 'Name is required';
+    if (!/^\S+@\S+\.\S+$/.test(data.email)) errors.email = 'Enter a valid email';
+    else if (users.some(u => u.id !== me.id && u.email.toLowerCase() === data.email.toLowerCase())) errors.email = 'This email already exists';
+    if (!data.designation) errors.designation = 'Designation is required';
+    if (!showErrors(f, errors, ['name', 'email', 'designation'])) return;
+
+    me = await api.updateMe({ ...data, removeAvatar: removeAvatarFlag }, pendingAvatarFile);
+    pendingAvatarFile = null; pendingAvatarUrl = ''; removeAvatarFlag = false;
+    $('#avatarInput').value = '';
+    renderMe();
+    await refresh();
+    toast('Profile updated');
+  });
+
+  /* ---------- Settings: change password ---------- */
+  $('#passwordForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    const cur = field(f, 'currentPassword').value;
+    const next = field(f, 'newPassword').value;
+    const conf = field(f, 'confirmPassword').value;
+    const errors = {};
+    if (!cur) errors.currentPassword = 'Enter your current password';
+    if (next.length < 8) errors.newPassword = 'Use at least 8 characters';
+    if (conf !== next) errors.confirmPassword = 'Passwords do not match';
+    if (!showErrors(f, errors, ['currentPassword', 'newPassword', 'confirmPassword'])) return;
+
+    try {
+      await api.changePassword({ currentPassword: cur, newPassword: next });
+      f.reset();
+      toast('Password updated');
+    } catch (err) {
+      toast('Password update failed. Current password check karo');
+    }
+  });
+
+  /* ---------- Settings: security + logout ---------- */
+  $('#settingsForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    await api.saveSettings({
+      require2fa: field(f, 'require2fa').checked,
+      autoDeactivate: field(f, 'autoDeactivate').checked,
+      sessionTimeout: Number(field(f, 'sessionTimeout').value)
+    });
+    toast('Settings saved');
+  });
+  $('#logoutBtn').addEventListener('click', () => api.logout());
+
+  /* ---------- Init ---------- */
+  (async function init() {
+    me = await api.getMe();
+    showView('dashboard');
+    // enable sidebar animations only after the first paint
+    requestAnimationFrame(() => requestAnimationFrame(() => $('#sidebar').classList.remove('sb-init')));
+    await reloadAll();
+  })();
+  </script>
+</body>
+</html>

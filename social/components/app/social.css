@@ -1,0 +1,34 @@
+/*
+ * Social Posting keeps its own light colour palette (in the CRM's maroon
+ * brand colour), so its status colours stay readable even when the CRM is in
+ * dark mode. Everything is scoped to .social-root and can't affect CRM pages.
+ */
+.social-root {
+  --background: 0 0% 100%;
+  --foreground: 222 30% 12%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 30% 12%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 30% 12%;
+  --primary: 356 82% 22%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 95%;
+  --secondary-foreground: 222 30% 15%;
+  --muted: 220 14% 95%;
+  --muted-foreground: 220 9% 40%;
+  --accent: 0 45% 96%;
+  --accent-foreground: 356 82% 22%;
+  --destructive: 0 72% 50%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 220 13% 89%;
+  --input: 220 13% 85%;
+  --ring: 356 82% 30%;
+  color: hsl(var(--foreground));
+  color-scheme: light;
+}
+.social-root.social-frame {
+  background: hsl(220 20% 98%);
+  border: 1px solid hsl(var(--border));
+  border-radius: 14px;
+  overflow: hidden;
+}

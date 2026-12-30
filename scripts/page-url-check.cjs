@@ -1,0 +1,46 @@
+const fs=require('fs'),vm=require('vm'),ts=require('typescript'),assert=require('node:assert/strict');
+function load(path,deps={}){const m={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText,{module:m,exports:m.exports,require:n=>n in deps?deps[n]:require(n),Buffer,URL,process});return m.exports;}
+const urls=load('lib/page-url.ts');
+assert.equal(urls.validPageUrl('javascript:alert(1)'),null);
+assert.equal(urls.validPageUrl('https://user:pass@example.com/x'),null);
+assert.equal(urls.leadPageUrl({fields:{crm_page_url:'https://example.com/contact?utm_source=test#form'}}),'https://example.com/contact?utm_source=test');
+assert.equal(urls.leadPageUrl({fields:{'Website Link':'https://customer-business.com'}}),null);
+assert.equal(urls.leadPageUrl({fields:{'Page URL':{value:'https://example.com/pricing'}}}),'https://example.com/pricing');
+const webflow=load('lib/webflow.ts',{'./page-url':urls});
+const lead=webflow.webflowLead({triggerType:'form_submission',payload:{siteId:'site',id:'submission',data:{Name:'Test',crm_page_url:'https://example.com/services'}}},'site');
+assert.equal(lead.data.url,'https://example.com/services');
+const fields=load('lib/lead-fields.ts').visibleLeadFields(lead.data.fields,true);
+assert(!fields.some(([key])=>key==='crm_page_url'));
+let field=null,sendCalls=[],listeners={},docListeners={};
+const form={matches:()=>true,querySelector:()=>field,appendChild:value=>field=value};
+const frame={src:'https://crm.example.com/book/123',contentWindow:{postMessage:(...args)=>sendCalls.push(args)},addEventListener:()=>{}};
+const location={href:'https://example.com/services?utm_source=test#contact'};
+const document={currentScript:{src:'https://crm.example.com/crm-source.js'},readyState:'complete',createElement:()=>({setAttribute(){}}),querySelectorAll:selector=>selector==='iframe'?[frame]:[form],addEventListener:(event,callback)=>docListeners[event]=callback};
+const window={location,addEventListener:(event,callback)=>listeners[event]=callback};
+vm.runInNewContext(fs.readFileSync('public/crm-source.js','utf8'),{document,window,URL});
+assert.equal(field.value,'https://example.com/services?utm_source=test');
+assert.equal(sendCalls[0][0].url,field.value);
+assert.equal(sendCalls[0][1],'https://crm.example.com');
+location.href='https://example.com/contact';
+docListeners.submit({target:form});assert.equal(field.value,'https://example.com/contact');
+const count=sendCalls.length;
+listeners.message({origin:'https://evil.example.com',source:frame.contentWindow,data:{type:'crm:request-source-page'}});
+assert.equal(sendCalls.length,count);
+listeners.message({origin:'https://crm.example.com',source:frame.contentWindow,data:{type:'crm:request-source-page'}});
+assert.equal(sendCalls.length,count+1);assert.equal(sendCalls.at(-1)[0].url,location.href);
+console.log('Page URL validation, Webflow mapping, dynamic native-form capture and iframe-origin checks passed.');
+
+// WP Rocket can defer scripts and replace an iframe src until it becomes visible.
+delete window.__crmSourceTracking;
+document.currentScript={src:'',getAttribute:()=> 'https://crm.example.com/crm-source.js'};
+frame.src='about:blank';frame.getAttribute=()=> 'https://crm.example.com/book/123';
+const lazyCount=sendCalls.length;
+vm.runInNewContext(fs.readFileSync('public/crm-source.js','utf8'),{document,window,URL});
+assert.equal(sendCalls.length,lazyCount+1);
+assert.equal(sendCalls.at(-1)[0].url,'https://example.com/contact');
+assert.equal(sendCalls.at(-1)[1],'https://crm.example.com');
+delete window.__crmSourceTracking;
+document.currentScript=null;
+vm.runInNewContext(fs.readFileSync('public/crm-source.js','utf8'),{document,window,URL});
+assert.equal(window.__crmSourceTracking,undefined);
+console.log('Deferred script and lazy iframe source-page checks passed.');
