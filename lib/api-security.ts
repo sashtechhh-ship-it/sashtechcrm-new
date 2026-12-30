@@ -16,7 +16,11 @@ export async function requireStaff(req:Request):Promise<Staff>{
  if(error||!user)return {error:NextResponse.json({error:'Invalid session'},{status:401})};
  if(!hasVerifiedMfa(token))return {error:NextResponse.json({error:'Complete two-factor authentication first'},{status:403})};
  const {data,error:roleError}=await db.from('profiles').select('id,email,full_name,role,status,is_super_admin,permissions').eq('id',user.id).maybeSingle();
- if(roleError||!data)return {error:NextResponse.json({error:'Access denied'},{status:403})};
+ if(roleError){
+  console.error('CRM profile lookup failed',{code:roleError.code,message:roleError.message});
+  return {error:NextResponse.json({error:'Unable to verify your CRM profile. Check that SUPABASE_SERVICE_ROLE_KEY belongs to the same Supabase project as NEXT_PUBLIC_SUPABASE_URL and that Phase 1 is applied.'},{status:503})};
+ }
+ if(!data)return {error:NextResponse.json({error:'No CRM profile was found for this login. Ask the Super Admin to add or restore your account.'},{status:403})};
  const profile={...data,is_super_admin:data.is_super_admin===true,status:data.status==='suspended'?'suspended':'active',permissions:normalizePermissions(data.permissions)} as Profile;
  if(profile.status!=='active'||(profile.role==='user'&&!profile.is_super_admin))return {error:NextResponse.json({error:'Your access has been removed. Contact the Super Admin.'},{status:403})};
  return {db,user,profile};
