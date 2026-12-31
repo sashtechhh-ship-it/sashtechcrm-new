@@ -1,6 +1,7 @@
 'use client';
 import {useCallback,useEffect,useState} from 'react';
-import {Clock3,LogIn,LogOut,RefreshCw} from 'lucide-react';
+import Link from 'next/link';
+import {BarChart3,Clock3,LogIn,LogOut,RefreshCw} from 'lucide-react';
 import {PermissionGate,useDashboard} from '@/components/dashboard/dashboard-context';
 import {useAuth} from '@/lib/auth-context';
 import {api} from '@/lib/api-client';
@@ -37,7 +38,7 @@ function Attendance(){
  }
 
  return <div className="space-y-5">
-  <div className="flex flex-wrap items-end justify-between gap-4"><div><h2 className="text-xl font-semibold">Attendance</h2><p className="mt-1 text-sm text-gray-500">Clock in when you start work and clock out when you finish.</p></div><button aria-label="Refresh attendance" className="crm-secondary" onClick={()=>setVersion(v=>v+1)}><RefreshCw size={16} className={loading?'animate-spin':''}/>Refresh</button></div>
+  <div className="flex flex-wrap items-end justify-between gap-4"><div><h2 className="text-xl font-semibold">Attendance</h2><p className="mt-1 text-sm text-gray-500">Clock in when you start work and clock out when you finish.</p></div><div className="flex flex-wrap items-center gap-2">{manage&&can('overview')&&<Link href="/dashboard/reports#attendance" className="crm-secondary"><BarChart3 size={16}/>Attendance reports</Link>}<button aria-label="Refresh attendance" className="crm-secondary" onClick={()=>setVersion(v=>v+1)}><RefreshCw size={16} className={loading?'animate-spin':''}/>Refresh</button></div></div>
   {notice&&<p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
   {error&&<p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
   {truncated&&<p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Showing the latest 500 entries. Use Reports for a full date-range attendance report.</p>}
