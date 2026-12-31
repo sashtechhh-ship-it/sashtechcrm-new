@@ -11,5 +11,5 @@
 .crm-table{width:100%;text-align:left;font-size:14px}.crm-table thead{background:#f9fafb;font-size:12px;color:#6b7280}.crm-table th{padding:12px 16px;font-weight:500;white-space:nowrap}.crm-table td{padding:12px 16px;border-top:1px solid #f3f4f6;vertical-align:middle}.crm-table tbody tr:hover{background:#fafafa}.dark .crm-table thead{background:#18181b}.dark .crm-table td{border-color:#27272a}.dark .crm-table tbody tr:hover{background:#18181b}
 
 /* Show the supplied wordmark, keeping its symbol visible in the compact sidebar. */
-.crm-brand-link{display:flex;align-items:center;min-width:0;flex-shrink:0;padding:4px 8px;border-radius:8px;background:#050816}.crm-brand-art{display:block;width:176px;height:48px;overflow:hidden}.crm-brand-logo{display:block;width:176px;height:48px;max-width:none;object-fit:contain;object-position:left center}
+.crm-brand-link{display:flex;align-items:center;min-width:0;flex-shrink:0;padding:4px 8px;border-radius:8px;background:#fff}.crm-brand-art{display:block;width:176px;height:48px;overflow:hidden}.crm-brand-logo{display:block;width:176px;height:48px;max-width:none;object-fit:contain;object-position:left center}
 @media(min-width:1024px){.crm-collapsed .crm-brand{padding:0 10px;justify-content:center}.crm-collapsed .crm-brand-link{padding:4px 6px}.crm-collapsed .crm-brand-art{width:42px}}
