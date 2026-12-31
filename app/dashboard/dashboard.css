@@ -10,6 +10,7 @@
 .crm-secondary{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:8px;border:1px solid #d1d5db;padding:9px 14px;font-size:14px;font-weight:500;background:#fff}.crm-secondary:hover{background:#f9fafb}.crm-secondary:disabled{opacity:.5}.dark .crm-secondary{background:#18181b;border-color:#3f3f46}.dark .crm-secondary:hover{background:#27272a}
 .crm-table{width:100%;text-align:left;font-size:14px}.crm-table thead{background:#f9fafb;font-size:12px;color:#6b7280}.crm-table th{padding:12px 16px;font-weight:500;white-space:nowrap}.crm-table td{padding:12px 16px;border-top:1px solid #f3f4f6;vertical-align:middle}.crm-table tbody tr:hover{background:#fafafa}.dark .crm-table thead{background:#18181b}.dark .crm-table td{border-color:#27272a}.dark .crm-table tbody tr:hover{background:#18181b}
 
-/* Show the supplied wordmark, keeping its symbol visible in the compact sidebar. */
+/* Theme-specific wordmarks; keep the symbol visible in the compact sidebar. */
 .crm-brand-link{display:flex;align-items:center;min-width:0;flex-shrink:0;padding:4px 8px;border-radius:8px;background:#fff}.crm-brand-art{display:block;width:176px;height:48px;overflow:hidden}.crm-brand-logo{display:block;width:176px;height:48px;max-width:none;object-fit:contain;object-position:left center}
+.crm-brand-logo-dark{display:none}.dark .crm-brand-link{background:transparent}.dark .crm-brand-logo-light{display:none}.dark .crm-brand-logo-dark{display:block}
 @media(min-width:1024px){.crm-collapsed .crm-brand{padding:0 10px;justify-content:center}.crm-collapsed .crm-brand-link{padding:4px 6px}.crm-collapsed .crm-brand-art{width:42px}}

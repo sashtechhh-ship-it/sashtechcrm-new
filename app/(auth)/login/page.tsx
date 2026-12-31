@@ -37,7 +37,7 @@ export default function LoginPage() {
       <div className="pointer-events-none absolute -bottom-80 -right-48 h-[650px] w-[650px] rounded-full bg-white/[0.035]" />
       <div className="relative z-10 w-full max-w-[520px]">
         <div className="mb-9 flex flex-col items-center text-center">
-          <Image src="/images/sash-tech-logo.webp" alt="Sash Tech Digital" width={300} height={200} priority className="mb-5 h-auto w-[210px] object-contain" />
+          <Image src="/images/sash-tech-dark-logo.png" alt="Sash Technologies" width={1372} height={365} priority className="mb-5 h-auto w-full max-w-[420px] object-contain" />
           <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Sash Tech Digital CRM</h1>
           <p className="mt-2 text-sm text-white/75 sm:text-base">Manage Leads. Track Growth. Drive Results.</p>
         </div>
