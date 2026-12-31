@@ -38,7 +38,7 @@ export default function LoginPage() {
       <div className="relative z-10 w-full max-w-[520px]">
         <div className="mb-9 flex flex-col items-center text-center">
           <Image src="/images/sash-tech-dark-logo.png" alt="Sash Technologies" width={1372} height={365} priority className="mb-5 h-auto w-full max-w-[420px] object-contain" />
-          <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Sash Tech Digital CRM</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Sash Technologies CRM</h1>
           <p className="mt-2 text-sm text-white/75 sm:text-base">Manage Leads. Track Growth. Drive Results.</p>
         </div>
         <div className="rounded-[22px] border border-white/20 bg-white px-6 py-9 shadow-2xl sm:px-11 sm:py-11">
@@ -62,7 +62,7 @@ export default function LoginPage() {
             {/* <p className="text-center text-sm text-slate-500">Don&apos;t have an account? <Link href="/register" className="font-semibold text-[#7954f7] hover:underline">Create an account</Link></p> */}
           </form>
         </div>
-        <p className="mt-7 text-center text-xs text-white/60">© {new Date().getFullYear()} Sash Tech Digital. All rights reserved.</p>
+        <p className="mt-7 text-center text-xs text-white/60">© {new Date().getFullYear()} Sash Technologies. All rights reserved.</p>
       </div>
     </main>
   );

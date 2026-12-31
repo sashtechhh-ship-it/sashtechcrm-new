@@ -1,4 +1,4 @@
--- Sash Tech Digital CRM: fresh Supabase bootstrap (one-time SQL Editor install)
+-- Sash Technologies CRM: fresh Supabase bootstrap (one-time SQL Editor install)
 --
 -- Before running: create the owner account in Supabase Authentication, then
 -- replace the owner-email placeholder in phase 1 with the account's exact email.

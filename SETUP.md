@@ -1,8 +1,8 @@
-# Sash Tech Digital CRM Setup Guide
+# Sash Technologies CRM Setup Guide
 
 ## Overview
 
-Sash Tech Digital CRM for tracking leads, traffic, customers and team work.
+Sash Technologies CRM for tracking leads, traffic, customers and team work.
 
 ## Features
 
@@ -114,7 +114,7 @@ zip -r seo-dashboard-connector.zip .
 
 ### Plugin Configuration
 
-1. Go to Settings → Sash Tech Digital CRM in WordPress
+1. Go to Settings → Sash Technologies CRM in WordPress
 2. Get your API key from the dashboard (Sites page)
 3. Paste the API key into the plugin settings
 4. Save settings

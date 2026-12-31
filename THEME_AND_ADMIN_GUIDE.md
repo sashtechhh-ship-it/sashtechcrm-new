@@ -1,7 +1,7 @@
-# Sash Tech Digital CRM — setup
+# Sash Technologies CRM — setup
 
 ## Branding
-- Brand colors: violet `#7954f7` and deep navy `#050816`, based on Sash Tech Digital's website.
+- Brand colors: violet `#7954f7` and deep navy `#050816`, based on Sash Technologies's website.
 - Logo: `public/images/sash-tech-logo.webp`, used on the sign-in page and dashboard navigation.
 - Light mode is the default. The theme switch remains available.
 

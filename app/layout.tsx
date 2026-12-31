@@ -7,8 +7,8 @@ import { ThemeProvider } from 'next-themes';
 const inter = Inter({ subsets: ['latin'] });
 
 export const metadata: Metadata = {
-  title: 'Sash Tech Digital | CRM',
-  description: 'Sash Tech Digital client relationship management',
+  title: 'Sash Technologies | CRM',
+  description: 'Sash Technologies client relationship management',
 };
 
 export default function RootLayout({

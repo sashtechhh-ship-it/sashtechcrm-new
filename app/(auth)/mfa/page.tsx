@@ -13,7 +13,7 @@ export default function MfaPage(){
  const existing=factors.totp.find(f=>f.status==='verified');if(existing){setFactor(existing.id);return;}
  // Discard abandoned enrollments; a fresh QR is needed after reload.
  for(const f of factors.all.filter(f=>f.factor_type==='totp'&&f.status==='unverified')){const {error}=await supabase.auth.mfa.unenroll({factorId:f.id});if(error)throw error;}
- const {data,error}=await supabase.auth.mfa.enroll({factorType:'totp',issuer:'Sash Tech Digital CRM'});if(error)throw error;
+ const {data,error}=await supabase.auth.mfa.enroll({factorType:'totp',issuer:'Sash Technologies CRM'});if(error)throw error;
  setFactor(data.id);setQr(data.totp.qr_code.startsWith('data:')?data.totp.qr_code:'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(data.totp.qr_code));setSecret(data.totp.secret);
  }catch{setError('Unable to prepare two-factor authentication. Reload to retry or contact your administrator.');}finally{setBusy(false);}})();
  },[router]);

@@ -1,10 +1,10 @@
 <?php
 /**
- * Plugin Name: Sash Tech Digital CRM Connector
+ * Plugin Name: Sash Technologies CRM Connector
  * Plugin URI: https://www.sashtech.digital
- * Description: Connect your WordPress site to the Sash Tech Digital CRM for lead and traffic tracking
+ * Description: Connect your WordPress site to the Sash Technologies CRM for lead and traffic tracking
  * Version: 1.6.0
- * Author: Sash Tech Digital
+ * Author: Sash Technologies
  * Author URI: https://www.sashtech.digital
  * License: GPL v2 or later
  * Text Domain: seo-dashboard-connector

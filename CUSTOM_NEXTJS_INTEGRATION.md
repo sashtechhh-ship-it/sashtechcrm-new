@@ -1,4 +1,4 @@
-# Sash Tech Digital CRM — Next.js form integration
+# Sash Technologies CRM — Next.js form integration
 
 ## One-time CRM setup
 1. Add your Supabase server secret to `SUPABASE_SERVICE_ROLE_KEY` in the CRM deployment environment. Never prefix this with `NEXT_PUBLIC_`.
